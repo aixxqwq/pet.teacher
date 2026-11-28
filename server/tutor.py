@@ -173,6 +173,49 @@ def gen_questions(topic, level, count, examples, avoid):
     return out[:count], tokens
 
 
+SAT_SYSTEM = """Ты составляешь ОРИГИНАЛЬНЫЕ тренировочные задания в формате Digital SAT для сайта Bilim Buddy.
+Никогда не копируй настоящие вопросы College Board — придумывай свои тексты и задачи.
+Правила:
+- Раздел и тема указаны. Сложность — как на настоящем SAT (от средней до высокой).
+- Reading and Writing: "passage" — короткий текст на английском (25–120 слов), один вопрос к нему на английском,
+  как на SAT (например: "Which choice completes the text with the most logical and precise word?").
+  Если в тексте пропуск — обозначь его как ______.
+- Math: "passage" — пустая строка, "question" — задача на английском.
+- Ровно один правильный ответ и 3 правдоподобных, но точно неверных варианта (на английском, до 120 символов).
+- Проверь каждое вычисление и грамматику. Если сомневаешься — не используй этот вопрос.
+- explain — 1–2 предложения по-русски: почему ответ верный.
+- Не повторяй вопросы из списка «уже есть».
+Верни строго JSON: {"questions": [{"passage": "...", "question": "...", "answer": "...", "wrong": ["...", "...", "..."], "explain": "..."}]}"""
+
+
+def gen_sat(section, domain, count, avoid):
+    av = "\n".join(f"- {q}" for q in avoid[:60])
+    user = (f"Раздел: {section}\nТема: {domain}\nСколько заданий: {count}\n\n"
+            f"Уже есть (не повторяй):\n{av or '- (ничего)'}")
+    raw, tokens = _call([{"role": "system", "content": SAT_SYSTEM}, {"role": "user", "content": user}],
+                        max_tokens=3500, json_mode=True)
+    try:
+        items = json.loads(raw).get("questions", [])
+    except (json.JSONDecodeError, AttributeError):
+        raise TutorError("ИИ ответил в неожиданном формате. Попробуй ещё раз.")
+    out, seen = [], {a.strip().lower() for a in avoid}
+    for it in items:
+        try:
+            p, q, a = str(it.get("passage", "")).strip(), str(it["question"]).strip(), str(it["answer"]).strip()
+            wrong = [str(w).strip() for w in it["wrong"]][:3]
+        except (KeyError, TypeError):
+            continue
+        opts = [a] + wrong
+        if (not q or not a or len(wrong) != 3 or len(q) > 400 or len(p) > 1000 or any(len(o) > 160 or not o for o in opts)
+                or len({o.lower() for o in opts}) != 4 or (p or q).lower() in seen):
+            continue
+        seen.add((p or q).lower())
+        out.append({"passage": p, "question": q, "answer": a, "wrong": wrong, "explain": str(it.get("explain", ""))[:400]})
+    if not out:
+        raise TutorError("Не получилось составить задания. Попробуй ещё раз.")
+    return out[:count], tokens
+
+
 EXPLAIN_SYSTEM = """Ты — добрый учитель. Ученик ошибся в тестовом вопросе. Объясни по-русски, коротко (2–4 предложения):
 почему правильный ответ верный и в чём ошибка выбранного варианта. Дай простой способ запомнить.
 Без приветствий, сразу по делу. Можно **жирный** для главного."""

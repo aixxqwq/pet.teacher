@@ -232,6 +232,26 @@ def ai_questions(body: GenIn, user=Depends(current_user)):
         raise HTTPException(503, str(e))
 
 
+class SatGenIn(BaseModel):
+    lang: str = Field(default="ru", max_length=5)
+    section: str = Field(max_length=40)
+    domain: str = Field(max_length=60)
+    count: int = Field(default=5, ge=1, le=8)
+    avoid: list[str] = []
+
+
+@app.post("/api/ai/sat")
+def ai_sat(body: SatGenIn, user=Depends(current_user)):
+    tutor.use_lang(body.lang)
+    check_ai_limit(user)
+    try:
+        qs, tokens = tutor.gen_sat(body.section, body.domain, body.count, [str(a)[:200] for a in body.avoid[:60]])
+        db.ai_count(user["id"], tokens)
+        return {"questions": qs, "ai_left": max(0, AI_DAILY_LIMIT - db.ai_used_today(user["id"]))}
+    except tutor.TutorError as e:
+        raise HTTPException(503, str(e))
+
+
 class ExplainIn(BaseModel):
     lang: str = Field(default="ru", max_length=5)
     question: str = Field(max_length=400)

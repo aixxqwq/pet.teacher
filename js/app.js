@@ -96,7 +96,7 @@
     $("#nav").style.visibility = pet ? "" : "hidden";
     // полоска сверху на телефоне: название раздела и аватарка питомца
     const cur = $(`#nav a[data-route="${route}"]`);
-    $("#mtopTitle").textContent = cur ? cur.querySelector(".lbl").textContent : ({ account: "Аккаунт", rest: "Отдых", admin: "Админка", privacy: "Конфиденциальность", shop: "Магазин" }[route] || "Bilim Buddy");
+    $("#mtopTitle").textContent = cur ? cur.querySelector(".lbl").textContent : ({ setup: "Цели", account: "Аккаунт", rest: "Отдых", admin: "Админка", privacy: "Конфиденциальность", shop: "Магазин" }[route] || "Bilim Buddy");
     $("#mtopPet").innerHTML = pet ? Pets.petSVG(pet.animal, "idle", { fx: false }) : "";
     const acc = $("#accChip");
     if (acc) {
@@ -160,6 +160,13 @@
   // когда открывается страница с уже сохранённым черновиком — сразу показываем его целиком
   new MutationObserver(() => $$(GROW).forEach(autoGrow)).observe($("#view"), { childList: true });
   window.addEventListener("resize", () => $$(GROW).forEach(autoGrow));
+
+  // пункт плана «вопросы по профильным предметам» сразу открывает учёбу на профильном предмете
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest('.plan-item[data-id="subj"]')) return;
+    const subj = ((Game.loadProfile() || {}).subjects || []).filter((t) => Game.TOPICS[t]);
+    if (subj.length && !subj.includes(learn.topic)) learn = { topic: subj[0], level: Game.TOPICS[subj[0]][0] };
+  });
 
   // ============================================================
   //  Главная: питомец, шкалы, действия
@@ -324,13 +331,17 @@
     const note = all ? (claimed ? `План выполнен! Награда получена: +${Game.PLAN_REWARD.xp} XP и ${Game.PLAN_REWARD.coins} монет.` : "План выполнен!")
       : risk ? `Сделай хотя бы один пункт, чтобы не потерять серию в ${streak} ${plural(streak, "день", "дня", "дней")}.`
       : doneN ? "Серия на сегодня засчитана. Выполни весь план — получишь награду." : `Выполни весь план и получи +${Game.PLAN_REWARD.xp} XP и ${Game.PLAN_REWARD.coins} монет.`;
+    const prof = Game.loadProfile();
+    const goalLine = prof && prof.goal
+      ? `<div class="plan-goal"><span class="chip">Цель: ${esc(Game.GOALS[prof.goal].title)}${prof.subjects && prof.subjects.length ? " · " + esc(prof.subjects.slice(0, 3).join(", ")) + (prof.subjects.length > 3 ? "…" : "") : ""} · ${Game.PACE[prof.pace || "normal"].title} в день</span><a href="#/setup">Изменить</a></div>`
+      : `<a class="plan-ask" href="#/setup"><b>К чему готовишься?</b><span>SAT, IELTS или школьные предметы — ответь на 4 вопроса, и план подстроится под тебя</span><i>${I.arrow}</i></a>`;
     return `<div class="card plan ${all ? "all" : ""}">
       <div class="plan-head">
-        <div><h2>План на сегодня</h2><p class="muted">${note}</p></div>
+        <div><h2>План на сегодня</h2><p class="muted">${note}</p>${goalLine}</div>
         <div class="streak ${streak ? "on" : ""} ${risk ? "risk" : ""}" title="Дней подряд, когда ты выполнял(а) хотя бы один пункт плана">
           <span class="fire">🔥</span><b>${streak}</b><span>${plural(streak, "день", "дня", "дней")} подряд</span></div>
       </div>
-      <div class="plan-list">${plan.map((p) => `<a class="plan-item ${p.done ? "done" : ""}" href="${p.href}">
+      <div class="plan-list">${plan.map((p) => `<a class="plan-item ${p.done ? "done" : ""}" href="${p.href}" data-id="${p.id}">
         <span class="plan-check">${p.done ? "✓" : ""}</span>
         <span class="plan-t">${p.title}<span class="plan-bar"><i style="width:${(p.got / p.goal) * 100}%"></i></span></span>
         <span class="plan-n">${p.got}/${p.goal}</span></a>`).join("")}</div>
@@ -2504,6 +2515,7 @@
     const lines = [
       `Питомец-учитель (это ты, не ученик): ${pet.name} (${sp.title}), уровень ${Game.level(pet)} (${Game.stage(pet)}), сытость ${pet.food}/10, настроение ${pet.fun}/10, энергия ${pet.energy}/10.`,
       `Ответы: верных ${pet.correct}, ошибок ${pet.wrong}, лучшая серия ${pet.best_streak}. Сейчас выбрана тема: ${pet.topic} · ${pet.level}.`,
+      profileLine(),
       "Прогресс по секциям (решено/всего):",
     ];
     Object.entries(Game.TOPICS).forEach(([t, levels]) => {
@@ -2624,6 +2636,7 @@
       const r = await Api.req("POST", "/api/tutor/chat", { messages: chat.slice(-16), context: progressContext(), pet_name: pet.name, species: sp.title });
       chat.push({ role: "assistant", content: r.reply });
       Game.writeJSON(KEY_CHAT, chat.slice(-40));
+      Game.track({ tutor: 1 });            // пункт плана «Задать вопрос ИИ-учителю»
       if ($("#aiLeft")) $("#aiLeft").textContent = `осталось сегодня: ${r.ai_left}`;
       setPose($("#tutorPet"), "happy", 2500);
       if ($("#tutorSay")) $("#tutorSay").textContent = "Надеюсь, стало понятнее! Спрашивай ещё.";
@@ -2834,7 +2847,8 @@
       learn = { topic: pet.topic, level: pet.level };
       pick = { animal: pick.animal, name: "" };
       confetti();
-      go("#/");
+      setup = null;
+      go(Game.loadProfile() ? "#/" : "#/setup");      // новый ученик — сначала короткий опрос о целях
       toast(`Привет, ${esc(name)}!`, "♥");
     };
   }
@@ -3228,10 +3242,403 @@
   }
 
   // ============================================================
+  //  Опрос: к чему готовится ученик → свой план на день
+  // ============================================================
+  const IELTS_SKILLS = ["Listening", "Reading", "Writing", "Speaking"];
+  const BRAIN_FOCUS = [["school", "Подтянуть оценки в школе"], ["ent", "Подготовка к ЕНТ"], ["olymp", "Олимпиады"], ["fun", "Просто интересно"]];
+  let setup = null;
+
+  /** Строка для ИИ-учителя: к чему готовится ученик. */
+  function profileLine() {
+    const p = Game.loadProfile();
+    if (!p || !p.goal) return "Цель ученика пока не указана.";
+    const parts = [`Цель ученика: ${Game.GOALS[p.goal].title}`];
+    if (p.subjects && p.subjects.length) parts.push(`профильные предметы: ${p.subjects.join(", ")}`);
+    if (p.focus && p.focus.sat) parts.push(`в SAT упор на: ${Game.SAT_FOCUS[p.focus.sat] || "оба раздела"}`);
+    if (p.focus && p.focus.ielts && p.focus.ielts.length) parts.push(`в IELTS подтянуть: ${p.focus.ielts.join(", ")}`);
+    if (p.focus && p.focus.brain) parts.push(`зачем: ${(BRAIN_FOCUS.find((b) => b[0] === p.focus.brain) || [, ""])[1]}`);
+    parts.push(`время в день: ${Game.PACE[p.pace || "normal"].title}`);
+    return parts.join("; ") + ".";
+  }
+
+  function setupPage() {
+    if (!setup) {
+      const p = Game.loadProfile() || {};
+      setup = { goal: p.goal || "", subjects: (p.subjects || []).slice(), focus: Object.assign({ sat: "both", ielts: [], brain: "" }, p.focus), pace: p.pace || "normal", fresh: !p.goal };
+    }
+    const s = setup;
+    const showSat = s.goal === "sat" || s.goal === "all", showIelts = s.goal === "ielts" || s.goal === "all", showBrain = s.goal === "brain";
+    const step = (n, title, hint) => `<div class="section-head reveal setup-h"><h2><span class="step-n">0${n}</span> ${title}</h2>${hint ? `<p>${hint}</p>` : ""}</div>`;
+    view.innerHTML = `
+      <section class="page-head reveal">
+        <div>
+          <span class="eyebrow" style="--i:0">Твои цели</span>
+          <h1 style="--i:1">К чему готовимся?</h1>
+          <p style="--i:2">Ответь на пару вопросов — и ${esc(pet.name)} составит план на день именно под твою подготовку. Поменять можно в любой момент.</p>
+        </div>
+        ${petBox("read")}
+      </section>
+
+      ${step(1, "Цель", "")}
+      <div class="goal-grid reveal">
+        ${Object.entries(Game.GOALS).map(([k, g], i) => `<button type="button" class="card goal ${s.goal === k ? "sel" : ""}" data-goal="${k}" style="--i:${i}">
+          <span class="goal-ic g-${k}">${{ sat: "SAT", ielts: "IE", brain: "✦", all: "∞" }[k]}</span>
+          <b>${g.title}</b><span class="muted">${g.about}</span></button>`).join("")}
+      </div>
+
+      ${step(2, "Профильные предметы", "Можно выбрать несколько — план будет давать вопросы по ним.")}
+      <div class="chip-pick reveal" id="subjPick">
+        ${Object.keys(Game.TOPICS).map((t) => `<button type="button" class="pill ${s.subjects.includes(t) ? "sel" : ""}" data-subj="${esc(t)}">${esc(t)}</button>`).join("")}
+      </div>
+
+      ${s.goal ? step(3, "На что сделать упор", "") : ""}
+      ${showSat ? `<div class="focus-row reveal"><b>SAT</b><div class="modes light" id="satFocus">
+          ${[["rw", "Reading and Writing"], ["m", "Math"], ["both", "Поровну"]].map(([k, n]) => `<button type="button" data-v="${k}" class="${s.focus.sat === k ? "sel" : ""}">${n}</button>`).join("")}</div></div>` : ""}
+      ${showIelts ? `<div class="focus-row reveal"><b>IELTS — что подтянуть</b><div class="chip-pick" id="ieltsFocus">
+          ${IELTS_SKILLS.map((k) => `<button type="button" class="pill ${s.focus.ielts.includes(k) ? "sel" : ""}" data-v="${k}">${k}</button>`).join("")}</div></div>` : ""}
+      ${showBrain ? `<div class="focus-row reveal"><b>Зачем учишься</b><div class="chip-pick" id="brainFocus">
+          ${BRAIN_FOCUS.map(([k, n]) => `<button type="button" class="pill ${s.focus.brain === k ? "sel" : ""}" data-v="${k}">${n}</button>`).join("")}</div></div>` : ""}
+
+      ${step(s.goal ? 4 : 3, "Сколько времени в день", "От этого зависит, сколько заданий будет в плане.")}
+      <div class="modes light reveal" id="pacePick">
+        ${Object.entries(Game.PACE).map(([k, p]) => `<button type="button" data-v="${k}" class="${s.pace === k ? "sel" : ""}">${p.title}</button>`).join("")}
+      </div>
+
+      <div class="setup-go reveal">
+        <button class="btn btn-sun" id="setupSave" ${s.goal ? "" : "disabled"}>${s.fresh ? "Составить план" : "Сохранить"} <span class="arr">${I.arrow}</span></button>
+        ${s.fresh ? `<button class="btn btn-ghost" id="setupSkip">Пропустить</button>` : ""}
+        <span class="muted" id="setupHint">${s.goal ? "" : "Выбери цель, чтобы продолжить."}</span>
+      </div>`;
+
+    $$(".goal").forEach((b) => b.onclick = () => { s.goal = b.dataset.goal; setupPage(); });
+    $$("#subjPick .pill").forEach((b) => b.onclick = () => {
+      const t = b.dataset.subj;
+      s.subjects = s.subjects.includes(t) ? s.subjects.filter((x) => x !== t) : s.subjects.concat(t);
+      b.classList.toggle("sel");
+    });
+    $$("#satFocus button").forEach((b) => b.onclick = () => { s.focus.sat = b.dataset.v; $$("#satFocus button").forEach((x) => x.classList.toggle("sel", x === b)); });
+    $$("#ieltsFocus .pill").forEach((b) => b.onclick = () => {
+      const v = b.dataset.v;
+      s.focus.ielts = s.focus.ielts.includes(v) ? s.focus.ielts.filter((x) => x !== v) : s.focus.ielts.concat(v);
+      b.classList.toggle("sel");
+    });
+    $$("#brainFocus .pill").forEach((b) => b.onclick = () => { s.focus.brain = b.dataset.v; $$("#brainFocus .pill").forEach((x) => x.classList.toggle("sel", x === b)); });
+    $$("#pacePick button").forEach((b) => b.onclick = () => { s.pace = b.dataset.v; $$("#pacePick button").forEach((x) => x.classList.toggle("sel", x === b)); });
+    $("#setupSave").onclick = () => {
+      if (!s.goal) return;
+      Game.saveProfile({ goal: s.goal, subjects: s.subjects, focus: s.focus, pace: s.pace, at: Date.now() });
+      if (s.subjects[0] && Game.TOPICS[s.subjects[0]]) learn = { topic: s.subjects[0], level: Game.TOPICS[s.subjects[0]][0] };
+      if (s.goal === "sat") sat.tab = s.focus.sat === "m" ? "m" : "rw";
+      const fresh = s.fresh;
+      setup = null;
+      go("#/");
+      toast(fresh ? "План на день составлен под твою цель!" : "Цели сохранены, план обновлён", "✓");
+    };
+    if ($("#setupSkip")) $("#setupSkip").onclick = () => { setup = null; go("#/"); };
+  }
+
+  // ============================================================
+  //  Мини-подготовка к SAT: тренировка по темам и мини-пробник
+  // ============================================================
+  let sat = { tab: "rw", domain: "all", cur: null, answered: false, mock: null };
+  const LETTERS = ["A", "B", "C", "D"];
+
+  /** Все задания SAT: наши + те, что составил ИИ. */
+  function satPool() {
+    const ai = Game.loadSat().ai || [];
+    return (window.SAT ? window.SAT.Q : []).concat(ai);
+  }
+  function satProgress(section, domain) {
+    const s = Game.loadSat();
+    const list = satPool().filter((q) => q.s === section && (!domain || domain === "all" || q.d === domain));
+    return { solved: list.filter((q) => s.solved[q.id]).length, total: list.length };
+  }
+  /** Перемешать варианты (чтобы правильный не стоял всегда на одном месте). Числа — по возрастанию, как на SAT. */
+  function satShuffle(q) {
+    if (!Array.isArray(q.o)) return q;
+    const num = (s) => parseFloat(String(s).replace(/[$,%°\s]/g, "").replace("−", "-"));
+    let idx = [0, 1, 2, 3];
+    if (q.o.every((x) => /^[\s$−\-\d.,%°]+$/.test(x) && !isNaN(num(x)))) idx.sort((i, j) => num(q.o[i]) - num(q.o[j]));
+    else for (let j = 3; j > 0; j--) { const k = Math.floor(Math.random() * (j + 1)); [idx[j], idx[k]] = [idx[k], idx[j]]; }
+    return Object.assign({}, q, { o: idx.map((i) => q.o[i]), a: idx.indexOf(q.a) });
+  }
+  function pickSatQuestion() { const q = pickSatRaw(); return q ? satShuffle(q) : q; }
+  function pickSatRaw() {
+    const s = Game.loadSat();
+    const list = satPool().filter((q) => q.s === sat.tab && (sat.domain === "all" || q.d === sat.domain));
+    const fresh = list.filter((q) => !s.solved[q.id] && (!sat.cur || q.id !== sat.cur.id));
+    const from = fresh.length ? fresh : list.filter((q) => !sat.cur || q.id !== sat.cur.id);
+    return from.length ? from[Math.floor(Math.random() * from.length)] : list[0];
+  }
+  const satAnswerOk = (q, v) => {
+    if (Array.isArray(q.o)) return v === q.a;
+    const t = String(v).trim().replace(",", ".").replace(/\s+/g, "");
+    return (q.acc || [q.a]).some((x) => x === t || (!isNaN(+x) && !isNaN(+t) && t !== "" && Math.abs(+x - +t) < 1e-9));
+  };
+
+  function satPage() {
+    const p = Game.loadProfile();
+    if (!sat.cur && p && p.focus && p.focus.sat === "m" && !sat.touched) sat.tab = "m";
+    const D = window.SAT.DOMAINS;
+    const rw = satProgress("rw"), m = satProgress("m");
+    view.innerHTML = `
+      <section class="page-head reveal">
+        <div>
+          <span class="eyebrow" style="--i:0">SAT</span>
+          <h1 style="--i:1">Мини-подготовка к SAT</h1>
+          <p style="--i:2">Цифровой SAT: Reading and Writing и Math. Задания в формате экзамена — с объяснением после каждого ответа и примерным баллом в пробнике.</p>
+        </div>
+        ${petBox("focus", "", "satPet")}
+      </section>
+      <div class="ielts-tabs">
+        <div class="modes light" id="satTabs">
+          ${[["rw", "Reading and Writing"], ["m", "Math"], ["mock", "Пробный SAT"]].map(([k, n]) => `<button data-tab="${k}" class="${sat.tab === k ? "sel" : ""}">${n}</button>`).join("")}
+        </div>
+        <span class="muted">Решено: R&amp;W ${rw.solved}/${rw.total} · Math ${m.solved}/${m.total}</span>
+      </div>
+      <section class="quiz" style="margin-top:18px">
+        <div class="quiz-card" id="satMain"></div>
+        <aside class="quiz-side">
+          ${sat.tab === "mock" ? `<div class="card white"><b>Как устроен настоящий SAT</b>
+            <ul class="side-list">
+              <li>Reading and Writing: 54 вопроса, 64 минуты.</li>
+              <li>Math: 44 вопроса, 70 минут, калькулятор разрешён.</li>
+              <li>Каждая часть — из двух модулей; второй модуль сложнее или легче в зависимости от первого.</li>
+              <li>Итог — от 400 до 1600 баллов (по 200–800 за часть).</li>
+            </ul></div>` : `<div class="card white"><b>Темы раздела</b>
+            <ul class="side-list">${Object.entries(D[sat.tab]).map(([k, d]) => { const pr = satProgress(sat.tab, k); return `<li><b data-noi18n>${d.title}</b><br><span>${d.ru}</span> <span class="muted">(${pr.solved}/${pr.total})</span></li>`; }).join("")}</ul>
+            <span class="hint">${sat.tab === "rw" ? "На SAT к каждому короткому тексту — один вопрос. Читай вопрос первым, потом текст." : "Часть задач — с вводом ответа: дроби можно писать как 3/4 или 0.75."}</span></div>`}
+          <div class="card white"><b>Об этих заданиях</b>
+            <span class="hint">Это наши тренировочные задания в формате Digital SAT. Сайт не связан с College Board, а настоящие вопросы экзамена закрыты — поэтому балл здесь примерный.</span></div>
+        </aside>
+      </section>`;
+    $$("#satTabs button").forEach((b) => b.onclick = () => {
+      if (sat.mock && sat.mock.phase === "run" && !confirm("Выйти из пробника? Ответы не сохранятся.")) return;
+      sat.tab = b.dataset.tab; sat.touched = true; sat.domain = "all"; sat.cur = null; sat.mock = null; satPage();
+    });
+    if (sat.tab === "mock") satMockView(); else satPracticeView();
+  }
+
+  function satQuestionHTML(q, i, opts = {}) {
+    const passage = q.p ? `<div class="sat-passage">${esc(q.p).replace(/\n/g, "<br>")}</div>` : "";
+    const body = Array.isArray(q.o)
+      ? `<div class="sat-opts">${q.o.map((o, k) => `<button class="opt" data-k="${k}" style="--i:${k}" ${opts.disabled ? "disabled" : ""}><span class="l">${LETTERS[k]}</span><span>${esc(o)}</span></button>`).join("")}</div>`
+      : `<div class="sat-grid"><input class="input sat-in" id="satIn${i}" inputmode="decimal" autocomplete="off" placeholder="Твой ответ" value="${esc(opts.value || "")}" ${opts.disabled ? "disabled" : ""}>
+          ${opts.noCheck ? "" : `<button class="btn btn-sm" id="satCheck">Проверить</button>`}</div>`;
+    return `${passage}<div class="sat-q">${esc(q.q)}</div>${body}`;
+  }
+
+  function satPracticeView() {
+    const D = window.SAT.DOMAINS[sat.tab];
+    if (!sat.cur || sat.cur.s !== sat.tab) { sat.cur = pickSatQuestion(); sat.answered = false; }
+    const q = sat.cur;
+    const pr = satProgress(sat.tab, sat.domain);
+    $("#satMain").innerHTML = `
+      <div class="chip-pick" id="satDomains">
+        <button class="pill ${sat.domain === "all" ? "sel" : ""}" data-d="all">Все темы</button>
+        ${Object.entries(D).map(([k, d]) => `<button class="pill ${sat.domain === k ? "sel" : ""}" data-d="${k}" title="${esc(d.ru)}">${d.title}</button>`).join("")}
+      </div>
+      <div class="quiz-top" style="margin-top:16px">
+        <span class="chip">${esc(D[q.d].title)}</span>
+        <span class="chip">${"●".repeat(q.diff || 1)}${"○".repeat(3 - (q.diff || 1))}</span>
+        ${q.ai ? `<span class="chip">✦ от ИИ</span>` : ""}
+        <span class="sp"></span>
+        <span class="muted">решено ${pr.solved}/${pr.total}</span>
+      </div>
+      <div class="sat-body">${satQuestionHTML(q, 0)}</div>
+      <div id="fb"></div>
+      <div class="row sat-actions">
+        <button class="btn btn-ghost btn-sm" id="satSkip">Другой вопрос</button>
+        <button class="btn btn-ghost btn-sm" id="satAI">✦ Ещё задания от ИИ</button>
+      </div>`;
+    $$("#satDomains .pill").forEach((b) => b.onclick = () => { sat.domain = b.dataset.d; sat.cur = null; satPracticeView(); });
+    $("#satSkip").onclick = () => { sat.cur = pickSatQuestion(); sat.answered = false; satPracticeView(); };
+    $("#satAI").onclick = () => satMoreAI($("#satAI"));
+    const done = (ok, chosen) => satShowResult(q, ok, chosen);
+    if (Array.isArray(q.o)) $$(".sat-opts .opt").forEach((b) => b.onclick = () => { if (!sat.answered) done(+b.dataset.k === q.a, +b.dataset.k); });
+    else {
+      const check = () => { const v = $("#satIn0").value; if (!v.trim()) { $("#satIn0").focus(); return; } if (!sat.answered) done(satAnswerOk(q, v), v); };
+      $("#satCheck").onclick = check;
+      $("#satIn0").onkeydown = (e) => { if (e.key === "Enter") check(); };
+    }
+  }
+
+  function satShowResult(q, ok, chosen) {
+    sat.answered = true;
+    const res = Game.satAnswer(pet, q, ok);
+    if (Array.isArray(q.o)) $$(".sat-opts .opt").forEach((b) => {
+      const k = +b.dataset.k;
+      b.disabled = true;
+      b.classList.add(k === q.a ? "right" : k === chosen ? "wrong" : "dim");
+    });
+    else { $("#satIn0").disabled = true; $("#satCheck").disabled = true; }
+    const right = Array.isArray(q.o) ? `${LETTERS[q.a]}) ${q.o[q.a]}` : q.a;
+    $("#fb").innerHTML = `<div class="fb ${ok ? "good" : "bad"}">
+        <span class="ic">${ok ? "✓" : "✗"}</span>
+        <span class="sp"><b>${ok ? (res.gained ? `Верно! +${res.gained} XP · +${res.coins} 🪙` : "Верно! (уже решено раньше)") : `Правильный ответ: ${esc(right)}`}</b><br>${esc(q.e || "")}</span>
+        <button class="btn btn-sm" id="satNext">Дальше <span class="arr">${I.arrow}</span></button>
+        ${ok ? "" : `<button class="btn btn-ghost btn-sm" id="satAsk">Спросить учителя</button>`}
+      </div>`;
+    setPose($("#satPet"), ok ? "happy" : "sad", 2500);
+    if (res.levelUp) { confetti(); toast(`${esc(pet.name)} достиг уровня ${Game.level(pet)}!`, "★"); }
+    $("#satNext").onclick = () => { sat.cur = pickSatQuestion(); sat.answered = false; satPracticeView(); window.scrollTo({ top: $("#satMain").offsetTop - 80, behavior: "smooth" }); };
+    if ($("#satAsk")) $("#satAsk").onclick = () => askTutor(`Задание SAT${q.p ? ` (текст: «${q.p}»)` : ""}: «${q.q}». Правильный ответ — «${right}», я ответил(а) «${Array.isArray(q.o) ? q.o[chosen] : chosen}». Объясни, почему так, и как решать такие задания быстрее.`);
+    updateHeader("sat");
+  }
+
+  async function satMoreAI(btn) {
+    if (!Api.auth()) { toast("Задания от ИИ доступны после входа в аккаунт", "!"); go("#/account"); return; }
+    const D = window.SAT.DOMAINS[sat.tab];
+    const dom = sat.domain === "all" ? Object.keys(D)[Math.floor(Math.random() * 4)] : sat.domain;
+    btn.disabled = true;
+    btn.textContent = "ИИ составляет задания…";
+    try {
+      const have = satPool().filter((q) => q.s === sat.tab);
+      const r = await Api.req("POST", "/api/ai/sat", {
+        section: sat.tab === "rw" ? "Reading and Writing" : "Math", domain: D[dom].title, count: 5,
+        avoid: have.map((q) => q.p || q.q).slice(-60),
+      });
+      const s = Game.loadSat();
+      const t = Date.now();
+      const items = r.questions.map((x, i) => {
+        const o = [x.answer, ...x.wrong];
+        for (let j = o.length - 1; j > 0; j--) { const k = Math.floor(Math.random() * (j + 1)); [o[j], o[k]] = [o[k], o[j]]; }
+        return { id: `ai-${t}-${i}`, s: sat.tab, d: dom, diff: 2, p: x.passage || "", q: x.question, o, a: o.indexOf(x.answer), e: x.explain, ai: true };
+      });
+      s.ai = (s.ai || []).concat(items).slice(-200);
+      Game.saveSat(s);
+      toast(`Добавлено ${items.length} новых заданий от ИИ`, "✦");
+      sat.domain = dom; sat.cur = items[0]; sat.answered = false;
+      satPracticeView();
+    } catch (e) { toast(esc(e.message), "!"); btn.disabled = false; btn.textContent = "✦ Ещё задания от ИИ"; }
+  }
+
+  // ---------- мини-пробник: 12 вопросов R&W (15 мин) + 10 Math (16 мин) ----------
+  const SAT_MOCK = { rw: { n: { cs: 3, ii: 3, sec: 3, ei: 3 }, min: 15 }, m: { n: { alg: 3, adv: 3, data: 2, geo: 2 }, min: 16 } };
+  function satBuildModule(section) {
+    const pool = (window.SAT ? window.SAT.Q : []).filter((q) => q.s === section);
+    const out = [];
+    Object.entries(SAT_MOCK[section].n).forEach(([d, n]) => {
+      const list = pool.filter((q) => q.d === d).sort(() => Math.random() - 0.5);
+      out.push(...list.slice(0, n).map(satShuffle));
+    });
+    return out.sort((a, b) => (a.diff || 1) - (b.diff || 1));
+  }
+  function satScore(qs, answers) {
+    let got = 0, max = 0, right = 0;
+    qs.forEach((q, i) => { const w = 1 + ((q.diff || 1) - 1) * 0.35; max += w; if (satAnswerOk(q, answers[i])) { got += w; right++; } });
+    return { right, total: qs.length, score: Math.round((200 + 600 * (max ? got / max : 0)) / 10) * 10 };
+  }
+
+  function satMockView() {
+    const box = $("#satMain");
+    const m = sat.mock;
+    if (!m) {
+      const last = Game.loadSat().mocks.slice(-3).reverse();
+      box.innerHTML = `
+        <h2 class="lr-title">Мини-пробный SAT</h2>
+        <p class="muted">Две части, как на настоящем экзамене, только короче. Ответы и объяснения — в конце. Время идёт, как на экзамене.</p>
+        <div class="mock-parts">
+          <div class="card white"><b>1. Reading and Writing</b><span class="muted">12 вопросов · ${SAT_MOCK.rw.min} минут</span></div>
+          <div class="card white"><b>2. Math</b><span class="muted">10 вопросов · ${SAT_MOCK.m.min} минут · калькулятор можно</span></div>
+        </div>
+        <button class="btn btn-sun" id="mockStart" style="margin-top:18px">Начать пробник <span class="arr">${I.arrow}</span></button>
+        ${last.length ? `<div class="sat-last"><b>Прошлые попытки</b>${last.map((x) => `<div class="essay-row"><span class="et">${new Date(x.at).toLocaleDateString("ru-RU")}</span><b>${x.total}</b><span class="muted">R&amp;W ${x.rw} · Math ${x.m}</span></div>`).join("")}</div>` : ""}`;
+      $("#mockStart").onclick = () => {
+        sat.mock = { phase: "run", part: "rw", i: 0, qs: { rw: satBuildModule("rw"), m: satBuildModule("m") }, ans: { rw: [], m: [] }, end: Date.now() + SAT_MOCK.rw.min * 60000 };
+        satMockView();
+      };
+      return;
+    }
+    if (m.phase === "done") return satMockResult();
+    const qs = m.qs[m.part], q = qs[m.i], a = m.ans[m.part][m.i];
+    box.innerHTML = `
+      <div class="quiz-top">
+        <span class="chip">${m.part === "rw" ? "Reading and Writing" : "Math"}</span>
+        <span class="chip">Вопрос ${m.i + 1} из ${qs.length}</span>
+        <span class="sp"></span>
+        <span class="chip sat-timer" id="satTimer">--:--</span>
+      </div>
+      <div class="sat-body">${satQuestionHTML(q, 1, { value: a != null && !Array.isArray(q.o) ? a : "", noCheck: true })}</div>
+      <div class="sat-dots">${qs.map((x, k) => `<button class="${k === m.i ? "cur" : ""} ${m.ans[m.part][k] != null && m.ans[m.part][k] !== "" ? "on" : ""}" data-k="${k}">${k + 1}</button>`).join("")}</div>
+      <div class="row sat-actions">
+        <button class="btn btn-ghost btn-sm" id="mPrev" ${m.i ? "" : "disabled"}>← Назад</button>
+        ${m.i < qs.length - 1 ? `<button class="btn btn-sm" id="mNext">Дальше <span class="arr">${I.arrow}</span></button>`
+          : `<button class="btn btn-sun btn-sm" id="mFinish">${m.part === "rw" ? "Закончить часть и перейти к Math" : "Завершить пробник"}</button>`}
+      </div>`;
+    if (Array.isArray(q.o)) {
+      $$(".sat-opts .opt").forEach((b) => {
+        if (+b.dataset.k === a) b.classList.add("picked");
+        b.onclick = () => { m.ans[m.part][m.i] = +b.dataset.k; $$(".sat-opts .opt").forEach((x) => x.classList.toggle("picked", x === b)); $(`.sat-dots [data-k="${m.i}"]`).classList.add("on"); };
+      });
+    } else $("#satIn1").oninput = (e) => { m.ans[m.part][m.i] = e.target.value; $(`.sat-dots [data-k="${m.i}"]`).classList.toggle("on", !!e.target.value.trim()); };
+    $$(".sat-dots button").forEach((b) => b.onclick = () => { m.i = +b.dataset.k; satMockView(); });
+    if ($("#mPrev")) $("#mPrev").onclick = () => { m.i--; satMockView(); };
+    if ($("#mNext")) $("#mNext").onclick = () => { m.i++; satMockView(); };
+    if ($("#mFinish")) $("#mFinish").onclick = () => {
+      const empty = qs.filter((x, k) => m.ans[m.part][k] == null || m.ans[m.part][k] === "").length;
+      if (empty && !confirm(`Без ответа: ${empty}. Всё равно закончить эту часть?`)) return;
+      satMockNextPart();
+    };
+    clearInterval(m.timer);
+    const tick = () => {
+      const left = Math.max(0, m.end - Date.now());
+      const el = $("#satTimer");
+      if (el) { el.textContent = `${String(Math.floor(left / 60000)).padStart(2, "0")}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}`; el.classList.toggle("low", left < 60000); }
+      if (!left) { toast("Время части вышло", "⏱"); satMockNextPart(); }
+    };
+    tick();
+    m.timer = setInterval(tick, 1000);
+    cleanup.push(() => clearInterval(m.timer));
+  }
+
+  function satMockNextPart() {
+    const m = sat.mock;
+    clearInterval(m.timer);
+    if (m.part === "rw") { m.part = "m"; m.i = 0; m.end = Date.now() + SAT_MOCK.m.min * 60000; satMockView(); return; }
+    m.phase = "done";
+    const rw = satScore(m.qs.rw, m.ans.rw), mm = satScore(m.qs.m, m.ans.m);
+    m.result = { rw, m: mm, total: rw.score + mm.score };
+    const s = Game.loadSat();
+    s.mocks = (s.mocks || []).concat({ at: Date.now(), rw: rw.score, m: mm.score, total: m.result.total }).slice(-20);
+    Game.saveSat(s);
+    const answered = [...m.ans.rw, ...m.ans.m].filter((x) => x != null && x !== "").length;
+    pet.xp += 40; pet.fun = Math.min(10, pet.fun + 1); Game.savePet(pet);
+    Game.track({ sat: answered, xp: 40 });
+    confetti();
+    satMockView();
+    updateHeader("sat");
+  }
+
+  function satMockResult() {
+    const m = sat.mock, r = m.result;
+    const review = (part) => m.qs[part].map((q, i) => {
+      const a = m.ans[part][i], ok = satAnswerOk(q, a);
+      const yours = a == null || a === "" ? "нет ответа" : Array.isArray(q.o) ? `${LETTERS[a]}) ${q.o[a]}` : a;
+      const right = Array.isArray(q.o) ? `${LETTERS[q.a]}) ${q.o[q.a]}` : q.a;
+      return `<details class="sat-rev ${ok ? "good" : "bad"}"><summary><span>${ok ? "✓" : "✗"}</span> ${i + 1}. ${esc(q.q.slice(0, 90))}${q.q.length > 90 ? "…" : ""}</summary>
+        ${q.p ? `<div class="sat-passage">${esc(q.p).replace(/\n/g, "<br>")}</div>` : ""}
+        <p>Твой ответ: <b>${esc(String(yours))}</b>${ok ? "" : ` · Правильно: <b>${esc(right)}</b>`}</p><p class="muted">${esc(q.e || "")}</p></details>`;
+    }).join("");
+    $("#satMain").innerHTML = `
+      <h2 class="lr-title">Результат пробника</h2>
+      <div class="mock-res">
+        <div class="mock-band big"><span>Итог (примерно)</span><b>${r.total}</b><small>из 1600</small></div>
+        <div class="mock-band"><span>Reading and Writing</span><b>${r.rw.score}</b><small>${r.rw.right}/${r.rw.total} верно</small></div>
+        <div class="mock-band"><span>Math</span><b>${r.m.score}</b><small>${r.m.right}/${r.m.total} верно</small></div>
+      </div>
+      <p class="hint" style="margin-top:12px">Это грубая оценка по короткому пробнику: настоящий SAT длиннее и адаптивный. Смотри на рост баллов от попытки к попытке. +40 XP за пробник.</p>
+      <h3 class="lr-title" style="margin-top:22px">Разбор: Reading and Writing</h3>${review("rw")}
+      <h3 class="lr-title" style="margin-top:22px">Разбор: Math</h3>${review("m")}
+      <div class="row" style="margin-top:18px"><button class="btn btn-sun" id="mockAgain">Пройти ещё раз</button></div>`;
+    $("#mockAgain").onclick = () => { sat.mock = null; satMockView(); };
+  }
+
+  // ============================================================
   //  Переключение страниц
   // ============================================================
-  const ROUTES = { "": home, rest: restPage, privacy: privacyPage, shop: shopPage, test: testPage, class: classPage, learn: learnPage, quiz: quizPage, cards: cardsPage, review: reviewPage, ielts: ieltsPage, account: accountPage, tutor: tutorPage, admin: adminPage, focus: focusPage, my: myPage, new: choosePage };
-  const NAV = { "": "home", rest: "rest", privacy: "privacy", shop: "shop", test: "learn", class: "class", learn: "learn", quiz: "learn", cards: "cards", review: "cards", ielts: "ielts", account: "account", tutor: "tutor", admin: "admin", focus: "focus", my: "my", new: "" };
+  const ROUTES = { "": home, sat: satPage, setup: setupPage, rest: restPage, privacy: privacyPage, shop: shopPage, test: testPage, class: classPage, learn: learnPage, quiz: quizPage, cards: cardsPage, review: reviewPage, ielts: ieltsPage, account: accountPage, tutor: tutorPage, admin: adminPage, focus: focusPage, my: myPage, new: choosePage };
+  const NAV = { "": "home", sat: "sat", setup: "setup", rest: "rest", privacy: "privacy", shop: "shop", test: "learn", class: "class", learn: "learn", quiz: "learn", cards: "cards", review: "cards", ielts: "ielts", account: "account", tutor: "tutor", admin: "admin", focus: "focus", my: "my", new: "" };
   const currentRoute = () => NAV[location.hash.replace(/^#\/?/, "")] || "home";
 
   function render() {
