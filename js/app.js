@@ -3373,6 +3373,8 @@
   const satAnswerOk = (q, v) => {
     if (Array.isArray(q.o)) return v === q.a;
     const t = String(v).trim().replace(",", ".").replace(/\s+/g, "");
+    const fr = t.match(/^(-?\d+)\/(\d+)$/);            // дробь 3/4 — тоже число
+    if (fr && +fr[2]) return (q.acc || [q.a]).some((x) => Math.abs(+x - fr[1] / fr[2]) < 1e-9);
     return (q.acc || [q.a]).some((x) => x === t || (!isNaN(+x) && !isNaN(+t) && t !== "" && Math.abs(+x - +t) < 1e-9));
   };
 

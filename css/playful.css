@@ -111,7 +111,7 @@ body.side-mini .side .nav a.active::after, .side .nav a.active::after { backgrou
 .stats3 .card:nth-child(2) { border-top: 4px solid color-mix(in srgb, var(--red) 55%, transparent); }
 .stats3 .card:nth-child(3) { border-top: 4px solid color-mix(in srgb, var(--honey) 60%, transparent); }
 .note:hover .arr { background: var(--peach); border-color: var(--peach); color: #fff; }
-.quick i { border-radius: 7px; }
+.hello .quick i { border-radius: 7px; }
 .hello-lvl .mini-xp span, .segs i.on, .plan-bar i, .progress-line span { background: var(--grad); }
 .segs.low i.on { background: var(--red); }
 .eyebrow::before, .hero .eyebrow::before, .page-head .eyebrow::before { background: var(--grad); }
@@ -216,3 +216,4 @@ textarea.essay, textarea.w-text { min-height: 220px; }
 .plan-ask i { grid-row: 1 / span 2; grid-column: 2; color: var(--peach); font-style: normal; display: grid; }
 .plan-ask:hover { background: color-mix(in srgb, var(--peach) 18%, transparent); }
 @media (max-width: 760px) { .goal-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .goal { padding: 14px; } .sat-q { font-size: 16.5px; } .sat-passage { font-size: 15px; padding: 14px; } }
+.chip:empty { display: none; }
