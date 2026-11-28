@@ -2781,7 +2781,7 @@
         <div>
           <span class="eyebrow" style="--i:0">Bilim Buddy</span>
           <h1 style="--i:1">Учись вместе с питомцем</h1>
-          <p style="--i:2">Английский, IELTS и школьные предметы — с личным ИИ-учителем и питомцем,
+          <p style="--i:2">Английский, IELTS, SAT и школьные предметы — с личным ИИ-учителем и питомцем,
             который растёт, когда ты учишься. Пара минут в день — и это входит в привычку.</p>
           ${pet ? "" : `<div class="hero-actions" style="--i:3">
             <a class="btn btn-sun" href="#pickStart" id="landGo">Завести питомца <span class="arr">${I.arrow}</span></a>
@@ -2794,8 +2794,8 @@
       ${pet ? "" : `<section class="section land-feats reveal">
         <div class="card land-f"><span class="land-ic">AI</span><h3>ИИ-учитель</h3>
           <p>Объяснит любую тему и разберёт твои ошибки. Видит твой прогресс и подсказывает, что повторить.</p></div>
-        <div class="card land-f"><span class="land-ic">IE</span><h3>Подготовка к IELTS</h3>
-          <p>Listening с живыми голосами, Reading, Speaking и Writing. ИИ проверит эссе по критериям экзамена.</p></div>
+        <div class="card land-f"><span class="land-ic">IE</span><h3>Подготовка к IELTS и SAT</h3>
+          <p>IELTS: Listening с живыми голосами, Reading, Speaking и Writing с проверкой ИИ. SAT: Reading and Writing, Math и пробник с примерным баллом.</p></div>
         <div class="card land-f"><span class="land-ic">🔥</span><h3>План на день</h3>
           <p>Три коротких задания каждый день и серия дней подряд — чтобы учёба стала привычкой.</p></div>
         <div class="card land-f"><span class="land-ic">♥</span><h3>Питомец растёт</h3>
