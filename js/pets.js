@@ -443,16 +443,17 @@
   // Картинки квадратные, питомец по центру, ноги на одной линии. Одёжки из магазина рисуем поверх,
   // поэтому задана примерная «геометрия головы» (IMG_GEO) — в координатах прежнего холста (OLD),
   // а сдвиг/масштаб под нынешний холст (IMG_CANVAS — печатает tools/slice_sheets.py) считается ниже.
-  const IMG_V = 6;                       // поменяй, если перерисуешь картинки (сброс кэша)
+  const IMG_V = 7;                       // поменяй, если перерисуешь картинки (сброс кэша)
   const POSES = ["idle", "happy", "sad", "eat", "read", "sleep", "play", "focus", "proud", "boba"];
   const IMG_GEO = { headCy: 100, headRx: 60, headRy: 66, top: 65, eyeY: 112, eyeDX: 26 };
+  const GEO_FOR = { duck: { eyeY: 117, eyeDX: 32 } };      // у перерисованного утёнка глаза шире и ниже
   const OLD = { side: 310, bottom: 310 }, IMG_CANVAS = { side: 279, bottom: 273 };
   const WK = OLD.side / IMG_CANVAS.side;
   const WEAR_TF = `matrix(${WK.toFixed(4)} 0 0 ${WK.toFixed(4)} ${(120 - 120 * WK).toFixed(2)} ${(((IMG_CANVAS.bottom - OLD.bottom) * 240) / IMG_CANVAS.side).toFixed(2)})`;
   function petSVG(key, pose = "idle", opts = {}) {
     if (!SPECIES[key]) key = "sheep";
     if (!POSES.includes(pose)) pose = "idle";
-    const sp = Object.assign({}, SPECIES[key], IMG_GEO);
+    const sp = Object.assign({}, SPECIES[key], IMG_GEO, GEO_FOR[key]);
     const items = opts.wear || (opts.wear !== false && WEAR.animal === key ? WEAR.items : null);
     const wear = items && pose !== "sleep" ? wearSVG(key, pose, items, sp) : "";    // во сне под одеялом — без одёжек
     const src = `img/pets/${key}-${pose}.webp?v=${IMG_V}`;
