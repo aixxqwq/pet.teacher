@@ -1419,7 +1419,7 @@
               <li>Следи за лимитом слов: «ONE WORD AND/OR A NUMBER».</li>
               <li>Орфография важна: ошибка в слове = неверный ответ.</li>
             </ul>
-            <span class="hint">Записи озвучены синтезированными голосами: темп и формат как на экзамене.</span>
+            <span class="hint">Записи озвучены синтезированными голосами: темп и формат близки к экзамену.</span>
           </div>${official}`;
     if (ielts.tab === "reading") return `
           <div class="card white"><b>Как устроен Reading</b>
