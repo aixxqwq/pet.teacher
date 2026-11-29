@@ -1365,7 +1365,7 @@
         <div>
           <span class="eyebrow" style="--i:0">IELTS</span>
           <h1 style="--i:1">Мини-подготовка к IELTS</h1>
-          <p style="--i:2">Все четыре части экзамена: Listening, Reading, Speaking и Writing. Задания в точном формате IELTS,
+          <p style="--i:2">Все четыре части экзамена: Listening, Reading, Speaking и Writing. Задания в формате, похожем на IELTS,
             проверка ответов, примерный band и образцы ответов уровня 8–9.</p>
         </div>
         ${petBox("focus")}
@@ -1390,7 +1390,7 @@
   /** Правая колонка IELTS: критерии и советы для текущей вкладки. */
   function ieltsSide() {
     const official = `<div class="card white"><b>Об этих заданиях</b>
-      <span class="hint">Это тренировочные задания в точном формате IELTS: те же части, типы вопросов и уровень сложности. Настоящие задания экзамена засекречены, поэтому результат здесь — примерный.</span></div>`;
+      <span class="hint">Это тренировочные задания в формате, похожем на IELTS: те же части, типы вопросов и уровень сложности. Настоящие задания экзамена засекречены, поэтому результат здесь — примерный.</span></div>`;
     if (ielts.tab === "mock") return `
           <div class="card white"><b>Советы на экзамен</b>
             <ul class="side-list">
@@ -1516,7 +1516,7 @@
   // Если файлов нет — текст озвучивает браузер — по предложениям, чтобы пауза и бегунок работали.
   const FEMALE = /female|zira|hazel|susan|libby|sonia|serena|samantha|karen|moira|tessa|kate|fiona|victoria|emma|amy|olivia|natasha|aria|jenny|sara|martha|catherine|ava|michelle|ana|clara|molly|maisie|abbi|bella|hollie/i;
   const MALE = /(^|\W)male|david|george|ryan|daniel|arthur|oliver|thomas|mark|guy|alex|fred|james|william|brian|eric|christopher|liam|rishi|andrew|roger|steffan|ethan|noah|elliot|alfie/i;
-  const ACCENT = { GB: "британский", AU: "австралийский", US: "американский", CA: "канадский", IE: "ирландский", NZ: "новозеландский", IN: "индийский", ZA: "южноафриканский" };
+  const ACCENT = { GB: "британский", US: "американский", CA: "канадский", IE: "ирландский", NZ: "новозеландский", IN: "индийский", ZA: "южноафриканский" };
   const accentOf = (v) => ACCENT[(v.lang.split(/[-_]/)[1] || "").toUpperCase()] || v.lang;
   /** Насколько голос живой: «Natural»/«Online» (Edge) и Google звучат намного лучше старых системных. */
   const voiceScore = (v) => (/natural|neural/i.test(v.name) ? 40 : 0) + (/online/i.test(v.name) ? 20 : 0) + (/google/i.test(v.name) ? 15 : 0) + (/GB/i.test(v.lang) ? 5 : 0) - (v.localService ? 2 : 0);
@@ -1549,7 +1549,7 @@
     const box = $("#ieltsMain");
     const t = IELTS_LR.LISTENING[ielts.lpart - 1] || IELTS_LR.LISTENING[0];
     const best = bestLR(t.id);
-    const files = (IELTS_LR.AUDIO || {})[t.id] || null;     // {"GB": "audio/…mp3", "AU": …}
+    const files = (IELTS_LR.AUDIO || {})[t.id] || null;     // {"GB": "audio/…mp3", "US": …}
     const canSpeak = "speechSynthesis" in window;
     if (canSpeak) speechSynthesis.getVoices();               // Chrome загружает голоса не сразу
     const lines = scriptLines(t);
