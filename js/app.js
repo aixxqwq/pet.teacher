@@ -222,7 +222,7 @@
       : ["r", "✓", "Все карточки повторены. Добавь новые слова.", "#/cards"]);
     const low = STATS.find((x) => pet[x.key] <= 3);
     items.push(low ? ["b", "!", `${low.name} питомца на низком уровне<br><small>${low.hint}</small>`, low.key === "energy" ? "#/" : "#/learn"]
-      : ["b", "♪", "Listening с живыми голосами<br><small>Попробуй австралийский акцент</small>", "#/ielts"]);
+      : ["b", "♪", "Listening с двумя акцентами<br><small>Попробуй британский и американский</small>", "#/ielts"]);
     return items.map(([c, ic, t, href]) => `<a class="card note" href="${href === "plan" ? "#/" : href}"${href === "plan" ? ' data-plan="1"' : ""}><span class="sq ${c}">${ic}</span><p>${t}</p><span class="arr">›</span></a>`).join("");
   }
 
@@ -1658,7 +1658,7 @@
         }
         const v = pickVoices(ielts.laccent).female.v;
         $("#lHint").textContent = v && !/natural|neural|online|google/i.test(v.name)
-          ? "Голос в этом браузере простой и звучит неестественно. Лучше всего звучит в Microsoft Edge (голоса Natural) или Chrome."
+          ? "Голос в этом браузере простой и звучит неестественно. Лучше звучит в Edge или Chrome."
           : "Идёт запись… Отвечай прямо во время прослушивания.";
         speakFrom(pos);
       };
@@ -1706,7 +1706,7 @@
         ${best ? `<p class="muted">Прошлый результат: overall <b>${best.overall}</b> (L ${best.l} · R ${best.r}${best.w ? ` · W ${best.w}` : ""}${best.s ? ` · S ${best.s}` : ""}), ${new Date(best.date).toLocaleDateString("ru-RU")}.</p>` : ""}
         <div class="row" style="margin-top:16px"><button class="btn btn-sun" id="mStart">Начать экзамен <span class="arr">${I.arrow}</span></button></div>`;
       $("#mStart").onclick = () => {
-        const acc = ["GB", "AU", "GB", "US"];
+        const acc = ["GB", "US", "GB", "US"];
         mock = { stage: "listening", accents: acc, l: 0, r: 0, w: null };
         mockView();
       };
@@ -2795,7 +2795,7 @@
         <div class="card land-f"><span class="land-ic">AI</span><h3>ИИ-учитель</h3>
           <p>Объяснит любую тему и разберёт твои ошибки. Видит твой прогресс и подсказывает, что повторить.</p></div>
         <div class="card land-f"><span class="land-ic">IE</span><h3>Тренировка к экзаменам IELTS® и SAT®</h3>
-          <p>IELTS: Listening с живыми голосами, Reading, Speaking и Writing с проверкой ИИ. SAT: Reading and Writing, Math и пробник с примерным баллом.</p></div>
+          <p>IELTS: Listening с двумя акцентами, Reading, Speaking и Writing с проверкой ИИ. SAT: Reading and Writing, Math и пробник с примерным баллом.</p></div>
         <div class="card land-f"><span class="land-ic">🔥</span><h3>План на день</h3>
           <p>Три коротких задания каждый день и серия дней подряд — чтобы учёба стала привычкой.</p></div>
         <div class="card land-f"><span class="land-ic">♥</span><h3>Питомец растёт</h3>

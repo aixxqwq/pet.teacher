@@ -6,7 +6,7 @@
   защищены авторским правом, а реальные вопросы экзамена секретные, поэтому копировать их сюда нельзя.
   Официальные бесплатные пробные тесты — по ссылкам в OFFICIAL.
 
-  Аудио Listening — файлы audio/ielts/*.mp3 (голоса Microsoft Neural), их делает tools/make_listening_audio.py.
+  Аудио Listening — файлы audio/ielts/*.mp3 (открытая модель Kokoro-82M, Apache 2.0), их делает tools/make_listening_audio.py.
   Если поменяешь текст записи, запусти этот скрипт с --force.
 
   Типы вопросов:
