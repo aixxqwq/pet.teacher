@@ -217,3 +217,7 @@ textarea.essay, textarea.w-text { min-height: 220px; }
 .plan-ask:hover { background: color-mix(in srgb, var(--peach) 18%, transparent); }
 @media (max-width: 760px) { .goal-grid { grid-template-columns: 1fr 1fr; gap: 10px; } .goal { padding: 14px; } .sat-q { font-size: 16.5px; } .sat-passage { font-size: 15px; padding: 14px; } }
 .chip:empty { display: none; }
+
+/* сноски о товарных знаках — на каждой странице */
+.site-foot .wrap { flex-wrap: wrap; }
+.site-foot .legal { flex: 1 0 100%; display: grid; gap: 4px; font-size: 12px; line-height: 1.45; color: var(--muted); }

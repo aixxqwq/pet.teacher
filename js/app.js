@@ -1419,7 +1419,7 @@
               <li>Следи за лимитом слов: «ONE WORD AND/OR A NUMBER».</li>
               <li>Орфография важна: ошибка в слове = неверный ответ.</li>
             </ul>
-            <span class="hint">Записи озвучены нейросетевыми голосами Microsoft: темп и формат как на экзамене.</span>
+            <span class="hint">Записи озвучены синтезированными голосами: темп и формат как на экзамене.</span>
           </div>${official}`;
     if (ielts.tab === "reading") return `
           <div class="card white"><b>Как устроен Reading</b>
@@ -2794,7 +2794,7 @@
       ${pet ? "" : `<section class="section land-feats reveal">
         <div class="card land-f"><span class="land-ic">AI</span><h3>ИИ-учитель</h3>
           <p>Объяснит любую тему и разберёт твои ошибки. Видит твой прогресс и подсказывает, что повторить.</p></div>
-        <div class="card land-f"><span class="land-ic">IE</span><h3>Подготовка к IELTS и SAT</h3>
+        <div class="card land-f"><span class="land-ic">IE</span><h3>Тренировка к экзаменам IELTS® и SAT®</h3>
           <p>IELTS: Listening с живыми голосами, Reading, Speaking и Writing с проверкой ИИ. SAT: Reading and Writing, Math и пробник с примерным баллом.</p></div>
         <div class="card land-f"><span class="land-ic">🔥</span><h3>План на день</h3>
           <p>Три коротких задания каждый день и серия дней подряд — чтобы учёба стала привычкой.</p></div>
@@ -3387,22 +3387,22 @@
     view.innerHTML = `
       <section class="page-head reveal">
         <div>
-          <span class="eyebrow" style="--i:0">SAT</span>
-          <h1 style="--i:1">Мини-подготовка к SAT</h1>
-          <p style="--i:2">Цифровой SAT: Reading and Writing и Math. Задания в формате экзамена — с объяснением после каждого ответа и примерным баллом в пробнике.</p>
+          <span class="eyebrow" style="--i:0">Экзамен SAT®</span>
+          <h1 style="--i:1">Тренировка к экзамену SAT®</h1>
+          <p style="--i:2">Наши собственные задания по Reading and Writing и Math: объяснение после каждого ответа и примерный балл в пробнике. Сайт не связан с College Board.</p>
         </div>
         ${petBox("focus", "", "satPet")}
       </section>
       <div class="ielts-tabs">
         <div class="modes light" id="satTabs">
-          ${[["rw", "Reading and Writing"], ["m", "Math"], ["mock", "Пробный SAT"]].map(([k, n]) => `<button data-tab="${k}" class="${sat.tab === k ? "sel" : ""}">${n}</button>`).join("")}
+          ${[["rw", "Reading and Writing"], ["m", "Math"], ["mock", "Пробный экзамен"]].map(([k, n]) => `<button data-tab="${k}" class="${sat.tab === k ? "sel" : ""}">${n}</button>`).join("")}
         </div>
         <span class="muted">Решено: R&amp;W ${rw.solved}/${rw.total} · Math ${m.solved}/${m.total}</span>
       </div>
       <section class="quiz" style="margin-top:18px">
         <div class="quiz-card" id="satMain"></div>
         <aside class="quiz-side">
-          ${sat.tab === "mock" ? `<div class="card white"><b>Как устроен настоящий SAT</b>
+          ${sat.tab === "mock" ? `<div class="card white"><b>Как устроен экзамен SAT®</b>
             <ul class="side-list">
               <li>Reading and Writing: 54 вопроса, 64 минуты.</li>
               <li>Math: 44 вопроса, 70 минут, калькулятор разрешён.</li>
@@ -3410,9 +3410,9 @@
               <li>Итог — от 400 до 1600 баллов (по 200–800 за часть).</li>
             </ul></div>` : `<div class="card white"><b>Темы раздела</b>
             <ul class="side-list">${Object.entries(D[sat.tab]).map(([k, d]) => { const pr = satProgress(sat.tab, k); return `<li><b data-noi18n>${d.title}</b><br><span>${d.ru}</span> <span class="muted">(${pr.solved}/${pr.total})</span></li>`; }).join("")}</ul>
-            <span class="hint">${sat.tab === "rw" ? "На SAT к каждому короткому тексту — один вопрос. Читай вопрос первым, потом текст." : "Часть задач — с вводом ответа: дроби можно писать как 3/4 или 0.75."}</span></div>`}
+            <span class="hint">${sat.tab === "rw" ? "На экзамене к каждому короткому тексту — один вопрос. Читай вопрос первым, потом текст." : "Часть задач — с вводом ответа: дроби можно писать как 3/4 или 0.75."}</span></div>`}
           <div class="card white"><b>Об этих заданиях</b>
-            <span class="hint">Это наши тренировочные задания в формате Digital SAT. Сайт не связан с College Board, а настоящие вопросы экзамена закрыты — поэтому балл здесь примерный.</span></div>
+            <span class="hint">Все задания написаны для Bilim Buddy, вопросов College Board здесь нет. Балл примерный. Официальная подготовка — в приложении Bluebook и на Khan Academy.</span></div>
         </aside>
       </section>`;
     $$("#satTabs button").forEach((b) => b.onclick = () => {
@@ -3562,7 +3562,7 @@
     if (!m) {
       const last = Game.loadSat().mocks.slice(-3).reverse();
       box.innerHTML = `
-        <h2 class="lr-title">Мини-пробный SAT</h2>
+        <h2 class="lr-title">Мини-пробник</h2>
         <p class="muted">Уровень настоящего экзамена: два раздела по два модуля. Если хорошо решишь первый модуль, второй будет сложнее — и балл выше. Вернуться в законченный модуль нельзя.</p>
         <div class="mock-parts">
           <div class="card white"><b>1. Reading and Writing</b><span class="muted">2 модуля: по ${SAT_MOCK.rw.count} вопросов и ${SAT_MOCK.rw.min} минут</span></div>
@@ -3666,7 +3666,7 @@
         <div class="mock-band"><span>Reading and Writing</span><b>${r.rw.score}</b><small>${r.rw.right}/${r.rw.total} верно</small><small>${SAT_LVL[r.rw.level]}</small></div>
         <div class="mock-band"><span>Math</span><b>${r.m.score}</b><small>${r.m.right}/${r.m.total} верно</small><small>${SAT_LVL[r.m.level]}</small></div>
       </div>
-      <p class="hint" style="margin-top:12px">Это грубая оценка: настоящий SAT почти втрое длиннее, а официальная шкала закрыта. Смотри на рост баллов от попытки к попытке. +40 XP за пробник.</p>
+      <p class="hint" style="margin-top:12px">Это грубая оценка: настоящий экзамен почти втрое длиннее, а официальная шкала закрыта. Смотри на рост баллов от попытки к попытке. +40 XP за пробник.</p>
       <h3 class="lr-title" style="margin-top:22px">Разбор: Reading and Writing</h3>${review("rw1")}${review("rw2")}
       <h3 class="lr-title" style="margin-top:22px">Разбор: Math</h3>${review("m1")}${review("m2")}
       <div class="row" style="margin-top:18px"><button class="btn btn-sun" id="mockAgain">Пройти ещё раз</button></div>`;
