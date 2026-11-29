@@ -298,10 +298,10 @@ const Game = (() => {
   // {goal: "sat" | "ielts" | "brain" | "all", subjects: [темы], focus: {sat: "rw"|"m"|"both", ielts: [навыки], brain: "..."}, pace: "light"|"normal"|"intense"}
   const KEY_PROFILE = "petTeacher.profile";
   const GOALS = {
-    sat: { title: "SAT", about: "Reading and Writing и Math" },
-    ielts: { title: "IELTS", about: "Listening, Reading, Writing, Speaking" },
+    sat: { title: "SAT®", about: "Reading and Writing и Math" },
+    ielts: { title: "IELTS®", about: "Listening, Reading, Writing, Speaking" },
     brain: { title: "Прокачать мозг", about: "Школьные предметы и общие знания" },
-    all: { title: "Всё сразу", about: "SAT, IELTS и предметы" },
+    all: { title: "Всё сразу", about: "SAT®, IELTS® и предметы" },
   };
   const PACE = { light: { title: "10 минут", k: 0.5 }, normal: { title: "20 минут", k: 1 }, intense: { title: "40 минут", k: 2 } };
   const SAT_FOCUS = { rw: "Reading and Writing", m: "Math", both: "" };
@@ -322,9 +322,9 @@ const Game = (() => {
     const subjName = subj.join(", ");
     const item = {
       sat: () => { const g = n(5), f = SAT_FOCUS[p.focus && p.focus.sat] || "";
-        return { id: "sat", title: `${g} ${plural3(g, "вопрос", "вопроса", "вопросов")} SAT${f ? " · " + f : ""}`, goal: g, href: "#/sat", have: (d) => d.sat || 0 }; },
+        return { id: "sat", title: `${g} ${plural3(g, "вопрос", "вопроса", "вопросов")} SAT®${f ? " · " + f : ""}`, goal: g, href: "#/sat", have: (d) => d.sat || 0 }; },
       ielts: () => { const g = n(1), sk = (p.focus && p.focus.ielts) || [];
-        return { id: "ielts", title: `${g} ${plural3(g, "задание", "задания", "заданий")} IELTS${sk.length === 1 ? " · " + sk[0] : ""}`, goal: g, href: "#/ielts", have: (d) => d.ielts || 0 }; },
+        return { id: "ielts", title: `${g} ${plural3(g, "задание", "задания", "заданий")} IELTS®${sk.length === 1 ? " · " + sk[0] : ""}`, goal: g, href: "#/ielts", have: (d) => d.ielts || 0 }; },
       subj: (base = 10) => { const g = n(base);
         const w = plural3(g, "вопрос", "вопроса", "вопросов");
         return { id: "subj", title: !subj.length ? `Ответить на ${g} ${w}` : subj.length <= 2 ? `${g} ${w}: ${subjName}` : `${g} ${w} по профильным предметам`,
@@ -337,7 +337,7 @@ const Game = (() => {
       return [
         { id: "answers", title: "Ответить на 10 вопросов", goal: 10, href: "#/learn", have: (d) => d.answers || 0 },
         { id: "cards", title: "5 карточек или 15 минут фокуса", goal: 5, href: "#/cards", have: (d) => Math.max(d.cards || 0, Math.floor((d.minutes || 0) / 3)) },
-        { id: "ielts", title: "1 задание IELTS", goal: 1, href: "#/ielts", have: (d) => d.ielts || 0 },
+        { id: "ielts", title: "1 задание IELTS®", goal: 1, href: "#/ielts", have: (d) => d.ielts || 0 },
       ];
     }
     if (p.goal === "sat") return [item.sat(), item.subj(), item.cards()];

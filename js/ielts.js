@@ -2,7 +2,7 @@
   IELTS: пробные задания для Speaking и Writing.
 
   Это НЕ настоящие экзаменационные вопросы (они секретные и принадлежат British Council, IDP и Cambridge).
-  Это тренировочные задания в формате экзамена на темы, которые постоянно встречаются на IELTS.
+  Это собственные тренировочные задания на общие темы.
   Speaking: Part 1 — короткие вопросы о себе, Part 2 — карточка (1 мин подготовки, до 2 мин речи), Part 3 — обсуждение.
   Writing: Task 1 — описать график (Academic) или написать письмо (General Training), Task 2 — эссе.
 */
@@ -89,17 +89,17 @@ const IELTS = (() => {
   // ---------- Writing Task 1 Academic (график, 150+ слов, 20 минут) ----------
   // данные выдуманные — это тренировка, а не реальная статистика
   const TASK1 = [
-    { text: "The bar chart shows the number of students (in thousands) studying four foreign languages at a university in 2010 and 2020. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    { text: "The bar chart shows the number of students (in thousands) studying four foreign languages at a university in 2010 and 2020. Describe the most important features and compare the figures where this is useful.",
       chart: { kind: "bar", unit: "thousand students", labels: ["English", "Chinese", "German", "Spanish"], series: [{ name: "2010", data: [12, 2, 5, 4] }, { name: "2020", data: [15, 7, 3, 6] }] } },
-    { text: "The line graph shows the percentage of households with internet access in three countries between 2000 and 2020. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    { text: "The line graph shows the percentage of households with internet access in three countries between 2000 and 2020. Describe the most important features and compare the figures where this is useful.",
       chart: { kind: "line", unit: "%", labels: ["2000", "2005", "2010", "2015", "2020"], series: [{ name: "Country A", data: [20, 45, 70, 85, 95] }, { name: "Country B", data: [5, 15, 35, 60, 80] }, { name: "Country C", data: [40, 55, 65, 70, 75] }] } },
-    { text: "The pie charts show how an average family spent its monthly income in 2000 and 2020. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    { text: "The pie charts show how an average family spent its monthly income in 2000 and 2020. Describe the most important features and compare the figures where this is useful.",
       chart: { kind: "pie", labels: ["Housing", "Food", "Transport", "Entertainment", "Other"], series: [{ name: "2000", data: [30, 35, 10, 5, 20] }, { name: "2020", data: [40, 20, 15, 12, 13] }] } },
-    { text: "The bar chart shows the average number of hours per week that teenagers spent on different activities in 2023. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    { text: "The bar chart shows the average number of hours per week that teenagers spent on different activities in 2023. Describe the most important features and compare the figures where this is useful.",
       chart: { kind: "bar", unit: "hours per week", labels: ["Social media", "Homework", "Sport", "Reading"], series: [{ name: "Boys", data: [14, 8, 6, 2] }, { name: "Girls", data: [18, 10, 3, 4] }] } },
-    { text: "The line graph shows the average monthly temperature in two cities over one year. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    { text: "The line graph shows the average monthly temperature in two cities over one year. Describe the most important features and compare the figures where this is useful.",
       chart: { kind: "line", unit: "°C", labels: ["Jan", "Mar", "May", "Jul", "Sep", "Nov"], series: [{ name: "City X", data: [-12, 0, 16, 24, 14, -4] }, { name: "City Y", data: [8, 12, 18, 26, 21, 11] }] } },
-    { text: "The table shows the number of visitors (in millions) to three museums in 2015, 2018 and 2021. Summarise the information by selecting and reporting the main features, and make comparisons where relevant.",
+    { text: "The table shows the number of visitors (in millions) to three museums in 2015, 2018 and 2021. Describe the most important features and compare the figures where this is useful.",
       chart: { kind: "table", labels: ["2015", "2018", "2021"], series: [{ name: "Science Museum", data: [3.2, 3.8, 2.1] }, { name: "History Museum", data: [2.5, 2.4, 1.6] }, { name: "Art Gallery", data: [1.1, 1.9, 1.4] }] } },
   ];
 
@@ -196,7 +196,7 @@ const IELTS = (() => {
     return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
   }
 
-  // Критерии оценки (кратко, по официальным band descriptors)
+  // На что смотреть в ответе (своими словами)
   const CRITERIA = {
     speaking: [
       ["Fluency and Coherence", "Говоришь без долгих пауз, мысли связаны (firstly, however, for example)."],

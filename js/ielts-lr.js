@@ -1,7 +1,7 @@
 /*
   IELTS: Listening, Reading и образцы ответов.
 
-  Задания написаны специально для Bilim Buddy в формате, похожем на экзамен: те же части, типы вопросов,
+  Задания написаны специально для Bilim Buddy в формате, похожем на экзамен: похожие части и типы вопросов,
   инструкции и уровень сложности. Настоящие экзаменационные материалы British Council, IDP и Cambridge
   защищены авторским правом, а реальные вопросы экзамена секретные, поэтому копировать их сюда нельзя.
 
@@ -296,7 +296,7 @@ const IELTS_LR = (() => {
       ],
       groups: [
         {
-          instr: "Questions 1–5. Do the following statements agree with the information in the passage? Write TRUE if the statement agrees with the information, FALSE if it contradicts the information, NOT GIVEN if there is no information on this.",
+          instr: "Questions 1–5. Compare each statement with the passage. Write TRUE if the passage says the same, FALSE if it says the opposite, NOT GIVEN if it does not say.",
           kind: "tfng",
           qs: [
             { type: "tfng", text: "The difference in temperature between a city and the countryside is greatest at night.", answer: "TRUE" },

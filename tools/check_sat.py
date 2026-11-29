@@ -44,32 +44,35 @@ def num(expr, **v):
 
 
 # --- алгебра
-eq("alg1", next(F(k, 4) for k in range(-60, 60) if F(3, 4) * 15 - F(-5, 2) * F(k, 4) == 0))
-eq("alg3", next(a + b for a in range(-30, 30) for b in range(-60, 60) if all(a * (3 * x - 4) + 7 == 15 * x - b for x in (0, 1, 5))))
-eq("alg4", 4 + F(-1) / F(5, 2) * 1)
-eq("alg6", next(x for x in range(0, 200) if abs(0.18 * 40 + 0.45 * x - 0.27 * (40 + x)) < 1e-9))
-eq("alg7", max(n for n in range(200) if 180 + 45 * 2 * n + 70 * n <= 4600))
-s = [x for x in range(-50, 50) if abs(4 * x - 10) + 3 == 17]
-eq("alg8", s[0] * s[1])
-eq("alg10", next(t for t in range(-60, 60) if t != -3 and F(-12, t + 3) == F(-3, 4)))
+eq("nalg1", next(k for k in range(28) if 18 * k + 14 * (27 - k) == 430))
+eq("nalg2", next(F(k, 4) for k in range(-200, 200) if 2 * F(k, 4) - 1 == F(k, 4) + 6))
+k = F(-4 - 11, 7 - 2)
+eq("nalg3", 2 - F(11) / k)
+xs = [F(k, 8) for k in range(-80, 81)]
+only("nalg4", lambda o: all((-5 < 3 - 2 * x <= 9) == eval(o.replace("−", "-").replace("≤", "<="), {"x": x}) for x in xs))
+eq("nalg5", next(4 * b for b in range(1, 60) if 4 * b + 6 == 2 * (b + 6) + 2))
+eq("nalg6", next(t for t in range(46) if 120 + 8 * t == 2 * (540 - 12 * t)))
+eq("nalg7", next(x * x - y * y for x in range(-30, 30) for y in range(-30, 30) if 5 * x + 2 * y == 31 and 3 * x - 2 * y == 9))
 # --- продвинутая
-eq("adv3", round((1 - 0.81 ** (3 / 6)) * 100, 9))
-eq("adv4", next(k for k in range(-50, 50) if 2 * 27 + 9 * k - 33 - 12 == 0))
-eq("adv6", next(b for b in range(1, 300) for r in range(1, 40) if 3 * r * r - b * r + 96 == 0 and 3 * 4 * r * r - 2 * b * r + 96 == 0))
-eq("adv8", [x for x in range(-3, 100) if 3 * x + 10 >= 0 and math.isclose(math.sqrt(3 * x + 10), x - 6)][0])
-only("adv9", lambda o: all(abs(num(o, x=x) - (4 / (x - 3) - 2 / (x + 5))) < 1e-9 for x in (4.0, 7.5)))
-x = max(x for x in range(-50, 50) if 2 * x * x - 7 * x + 4 == x - 2)
-eq("adv10", x * (x - 2))
-eq("adv11", F(45) / F(405, 45) ** 1 / 3)
+eq("nadv1", next(n + 2 for n in range(1, 400, 2) if n * (n + 2) == 323))
+f = lambda x: x * x - 4 * x
+only("nadv2", lambda o: all(abs(num(o, a=a) - (f(a + 2) - f(a))) < 1e-9 for a in (1.5, 4.0, -3.0)))
+eq("nadv3", next(x for x in range(-20, 20) if F(9) ** x * F(3) ** (x - 4) == 3 ** 11))
+only("nadv4", lambda o: all(abs(num(o, x=x) - (x * x - x - 20) / (x * x - 25)) < 1e-9 for x in (1.0, 2.5, 8.0)))
+eq("nadv5", max(x for x in range(-50, 50) if x ** 3 - 4 * x * x - 7 * x + 10 == 0))
+eq("nadv6", next(t for t in range(1, 60) if -5 * t * t + 30 * t + 35 == 0))
+only("nadv7", lambda o: abs(num(o) - 1 / (math.sqrt(7) - math.sqrt(5))) < 1e-9)
 # --- данные
-eq("data1", 100 - 100 * F(125, 100) * F(70, 100))
-eq("data4", F(150 * 40, 100) / (F(150 * 40, 100) + F(90 * 4, 9)))
-eq("data6", F(30 * 74 - 24 * 71, 6))
+eq("ndata1", F(144, 10) * 25000 / 100000)
+d = [v for v, c in zip(range(5), (4, 7, 9, 5, 5)) for _ in range(c)]
+assert len(d) == 30 and F(sum(d), 30) == F(d[14] + d[15], 2)
+eq("ndata3", F(5, 12) * F(4, 11))
+eq("ndata4", F(448) / (F(80, 100) * F(112, 100)))
 # --- геометрия
-eq("geo3", [x for x in range(2, 20) if 2 * x + 13 < 90 and 0 < 5 * x - 7 < 90 and math.isclose(math.sin(math.radians(2 * x + 13)), math.cos(math.radians(5 * x - 7)))][0])
-eq("geo4", 54 * F(5, 3) ** 3)
-only("geo5", lambda o: abs(num(o) - 24 * 24 * math.sqrt(3) / 4) < 1e-6)
-eq("geo6", math.hypot(15, 8) - 8)
+eq("ngeo1", math.isqrt(9 * 16))
+eq("ngeo2", F(360, 180 - 156))
+only("ngeo3", lambda o: F(int(o[:-1]), 360) * 144 == 24)
+eq("ngeo4", math.isqrt(6 * 6 + 6 * 6 + 7 * 7))
 
 # --- новые
 eq("alg12", next(d for d in range(1, 200) if F(d, 12) + F(d, 20) == F(8, 3)))
@@ -86,7 +89,7 @@ eq("geo7", F(36 * 10 * 3, 144))
 eq("geo8", F(10 + 26, 2) * math.isqrt(17 * 17 - 8 * 8))
 
 m = [i for i, q in Q.items() if q["s"] == "m"]
-print("математика:", len(m), "ошибок:", bad, "| вручную (слова): data3, data5")
+print("математика:", len(m), "ошибок:", bad, "| вручную (слова): ndata2, ndata5")
 for i, q in Q.items():
     if "o" in q and (len(q["o"]) != 4 or len(set(q["o"])) != 4):
         print("ВАРИАНТЫ", i, q["o"])
@@ -107,7 +110,7 @@ if "--blind" in sys.argv:
         o = q["o"][:]
         rng.shuffle(o)
         task = f"{q['p']}\n\n{q['q']}\n" + "\n".join(f"{l}) {t}" for l, t in zip("ABCD", o))
-        raw, _ = tutor._call([{"role": "system", "content": "You are an expert SAT tutor. Think briefly, then return JSON {\"reason\": \"one or two sentences\", \"answer\": \"A|B|C|D\", \"ambiguous\": true|false}. ambiguous=true only if a second choice is equally defensible."},
+        raw, _ = tutor._call([{"role": "system", "content": "You are an expert English tutor. Think briefly, then return JSON {\"reason\": \"one or two sentences\", \"answer\": \"A|B|C|D\", \"ambiguous\": true|false}. ambiguous=true only if a second choice is equally defensible."},
                               {"role": "user", "content": task}], max_tokens=500, json_mode=True)
         try:
             r = json.loads(raw)

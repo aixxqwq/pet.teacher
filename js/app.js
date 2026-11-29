@@ -334,7 +334,7 @@
     const prof = Game.loadProfile();
     const goalLine = prof && prof.goal
       ? `<div class="plan-goal"><span class="chip">Цель: ${esc(Game.GOALS[prof.goal].title)}${prof.subjects && prof.subjects.length ? " · " + esc(prof.subjects.slice(0, 3).join(", ")) + (prof.subjects.length > 3 ? "…" : "") : ""} · ${Game.PACE[prof.pace || "normal"].title} в день</span><a href="#/setup">Изменить</a></div>`
-      : `<a class="plan-ask" href="#/setup"><b>К чему готовишься?</b><span>SAT, IELTS или школьные предметы — ответь на 4 вопроса, и план подстроится под тебя</span><i>${I.arrow}</i></a>`;
+      : `<a class="plan-ask" href="#/setup"><b>К чему готовишься?</b><span>Экзамены SAT® и IELTS® или школьные предметы — ответь на 4 вопроса, и план подстроится под тебя</span><i>${I.arrow}</i></a>`;
     return `<div class="card plan ${all ? "all" : ""}">
       <div class="plan-head">
         <div><h2>План на сегодня</h2><p class="muted">${note}</p>${goalLine}</div>
@@ -372,7 +372,7 @@
             <ul class="quick">
               <li><a href="#/learn"><i class="c-blue">→</i>Продолжить учёбу</a></li>
               <li><a href="#/cards"><i class="c-yellow">→</i>Повторить карточки</a></li>
-              <li><a href="#/ielts"><i class="c-red">→</i><u>Пробный IELTS</u></a></li>
+              <li><a href="#/ielts"><i class="c-red">→</i><u>Тест к IELTS®</u></a></li>
               <li><a href="#/tutor"><i class="c-blue">→</i>Спросить учителя</a></li>
             </ul>
             <div class="hello-lvl">Уровень <b id="fcLevel">${Game.level(pet)}</b>
@@ -1363,9 +1363,9 @@
     view.innerHTML = `
       <section class="page-head reveal">
         <div>
-          <span class="eyebrow" style="--i:0">IELTS</span>
-          <h1 style="--i:1">Мини-подготовка к IELTS</h1>
-          <p style="--i:2">Все четыре части экзамена: Listening, Reading, Speaking и Writing. Задания в формате, похожем на IELTS,
+          <span class="eyebrow" style="--i:0">Экзамен IELTS®</span>
+          <h1 style="--i:1">Тренировка к экзамену IELTS®</h1>
+          <p style="--i:2">Все четыре части экзамена: Listening, Reading, Speaking и Writing. Задания в формате, похожем на экзамен IELTS®,
             проверка ответов, примерный band и образцы ответов уровня 8–9.</p>
         </div>
         ${petBox("focus")}
@@ -1390,7 +1390,7 @@
   /** Правая колонка IELTS: критерии и советы для текущей вкладки. */
   function ieltsSide() {
     const official = `<div class="card white"><b>Об этих заданиях</b>
-      <span class="hint">Это тренировочные задания в формате, похожем на IELTS: те же части, типы вопросов и уровень сложности. Настоящие задания экзамена засекречены, поэтому результат здесь — примерный.</span></div>`;
+      <span class="hint">Это собственные тренировочные задания Bilim Buddy в формате, похожем на экзамен IELTS®. Настоящих экзаменационных вопросов здесь нет, поэтому результат — примерный.</span></div>`;
     if (ielts.tab === "mock") return `
           <div class="card white"><b>Советы на экзамен</b>
             <ul class="side-list">
@@ -1407,7 +1407,7 @@
           </div>
           <div class="card white ai-soon">
             <b>Проверка ИИ-учителем</b>
-            <span class="hint">${ielts.tab === "writing" ? "Под текстом есть кнопка «Проверить ИИ»: экзаменатор оценит работу по 4 критериям и покажет ошибки."
+            <span class="hint">${ielts.tab === "writing" ? "Под текстом есть кнопка «Проверить ИИ»: ИИ примерно оценит работу по 4 критериям и покажет ошибки."
               : "Есть вопрос по ответу или лексике? Спроси на странице «ИИ-учитель»."}</span>
           </div>`;
     if (ielts.tab === "listening") return `
@@ -1694,12 +1694,12 @@
     if (!mock) {
       const best = ieltsData().mock;
       box.innerHTML = `
-        <div class="q-in"><div class="q-num">Пробный экзамен IELTS Academic</div>
+        <div class="q-in"><div class="q-num">Тренировочный тест к экзамену IELTS®</div>
           <h2 class="q-text">Как настоящий экзамен — от начала до конца</h2></div>
         <ol class="mock-steps">
-          <li><b>Listening · ~30 минут.</b> Все 4 части подряд, 40 вопросов. Запись звучит один раз — паузы нет, как на экзамене.</li>
+          <li><b>Listening · ~30 минут.</b> Все 4 части подряд, 40 вопросов. Запись звучит один раз, паузы нет.</li>
           <li><b>Reading · 60 минут.</b> Три текста, 40 вопросов. Когда время кончится, ответы сдадутся сами.</li>
-          <li><b>Writing · 40 минут.</b> Эссе Task 2 (от 250 слов). ИИ-экзаменатор поставит примерный band${Api.auth() ? "" : " (нужно войти в аккаунт)"}.</li>
+          <li><b>Writing · 40 минут.</b> Эссе Task 2 (от 250 слов). ИИ поставит примерный band${Api.auth() ? "" : " (нужно войти в аккаунт)"}.</li>
           <li><b>Speaking · ~12 минут.</b> Part 1 — 4 вопроса о себе, Part 2 — монолог по карточке, Part 3 — обсуждение. Отвечаешь голосом (или текстом), ИИ оценит беглость, лексику и грамматику.</li>
         </ol>
         <p class="hint">Не закрывай страницу до конца: прогресс экзамена не сохраняется. Нужно около 2,5 часов, наушники и микрофон.</p>
@@ -2155,8 +2155,8 @@
     cleanup.push(stopRecognition);
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const start = () => {
-      box.innerHTML = `<div class="sp-head"><b>✦ Ответь — ИИ-экзаменатор оценит</b>
-          <span class="muted">Беглость, словарный запас и грамматика по критериям IELTS. Произношение по тексту не оценивается.</span></div>
+      box.innerHTML = `<div class="sp-head"><b>✦ Ответь — ИИ примерно оценит</b>
+          <span class="muted">Беглость, словарный запас и грамматика по критериям IELTS®. Произношение по тексту не оценивается.</span></div>
         <div class="row">
           ${SR ? `<button class="btn btn-sun" id="spGo">🎙 Ответить голосом</button>` : ""}
           <button class="btn ${SR ? "btn-ghost" : "btn-sun"}" id="spType">⌨ Написать ответ</button>
@@ -2233,7 +2233,7 @@
               ${(r.improve || []).length ? `<h4>Что улучшить</h4><ul>${r.improve.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
               ${(r.corrections || []).length ? `<h4>Исправления</h4><div class="ai-fix">${r.corrections.map((c) => `<div><s>${esc(c.wrong)}</s> → <b>${esc(c.right)}</b><span>${esc(c.why)}</span></div>`).join("")}</div>` : ""}
               ${r.better ? `<h4>Как можно было ответить</h4><p class="sp-better">${esc(r.better)}</p>` : ""}
-              <span class="hint">Это примерная оценка ИИ по тексту ответа, а не официальный результат IELTS. Произношение не оценивалось.</span>
+              <span class="hint">Это примерная оценка ИИ по тексту ответа, а не официальный результат IELTS®. Произношение не оценивалось.</span>
             </div>`;
           if (!ieltsData().done.includes("sai:" + part + ":" + question.slice(0, 40))) ieltsReward("sai:" + part + ":" + question.slice(0, 40), 10, "Speaking оценён.");
         } catch (e) { out.innerHTML = `<p class="hint">${esc(e.message)}</p>`; }
@@ -2538,7 +2538,7 @@
     const t = Game.dayStats();
     lines.push(`Фокус: всего ${Game.totalFocusMinutes()} мин; сегодня ${t.sessions} сессий, ${t.minutes} мин, отвлечений ${t.distractions}.`);
     const ie = ieltsData();
-    lines.push(`IELTS: выполнено заданий ${ie.done.length}, работ по Writing ${ie.essays.length}.`);
+    lines.push(`IELTS®: выполнено заданий ${ie.done.length}, работ по Writing ${ie.essays.length}.`);
     lines.push(`Дата: ${new Date().toLocaleDateString("ru-RU")}.`);
     return lines.join("\n");
   }
@@ -2565,7 +2565,7 @@
     "Проанализируй мой прогресс: что у меня хорошо, а что подтянуть?",
     "Составь мне план занятий на неделю",
     "Объясни мои последние ошибки",
-    "Как мне готовиться к IELTS на band 7?",
+    "Как мне готовиться к экзамену IELTS® на band 7?",
     "Как не отвлекаться и не выгорать во время учёбы?",
   ];
 
@@ -2672,7 +2672,7 @@
           ${(r.strengths || []).length ? `<h4>Что получилось</h4><ul>${r.strengths.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
           ${(r.improve || []).length ? `<h4>Что улучшить</h4><ul>${r.improve.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}
           ${(r.corrections || []).length ? `<h4>Исправления</h4><div class="ai-fix">${r.corrections.map((c) => `<div><s>${esc(c.wrong)}</s> → <b>${esc(c.right)}</b><span>${esc(c.why)}</span></div>`).join("")}</div>` : ""}
-          <span class="hint">Это примерная оценка ИИ, а не официальный результат IELTS.</span>
+          <span class="hint">Это примерная оценка ИИ, а не официальный результат IELTS®.</span>
         </div>`;
       const d = ieltsData();
       d.lastFeedback = { date: Date.now(), overall: r.overall };
@@ -2686,7 +2686,7 @@
   //  Админ: статистика сайта (видна только логинам из ADMIN_USERS в server/.env)
   // ============================================================
   const ROUTE_NAMES = { home: "Питомец", learn: "Учёба", quiz: "Вопросы", cards: "Карточки", review: "Повторение карточек",
-    ielts: "IELTS", tutor: "ИИ-учитель", focus: "Фокус", my: "Мои вопросы", new: "Выбор питомца", account: "Аккаунт", admin: "Админ" };
+    ielts: "IELTS®", tutor: "ИИ-учитель", focus: "Фокус", my: "Мои вопросы", new: "Выбор питомца", account: "Аккаунт", admin: "Админ" };
 
   async function adminPage() {
     view.innerHTML = `<section class="page-head reveal"><div>
@@ -2781,7 +2781,7 @@
         <div>
           <span class="eyebrow" style="--i:0">Bilim Buddy</span>
           <h1 style="--i:1">Учись вместе с питомцем</h1>
-          <p style="--i:2">Английский, IELTS, SAT и школьные предметы — с личным ИИ-учителем и питомцем,
+          <p style="--i:2">Английский, подготовка к экзаменам IELTS® и SAT® и школьные предметы — с личным ИИ-учителем и питомцем,
             который растёт, когда ты учишься. Пара минут в день — и это входит в привычку.</p>
           ${pet ? "" : `<div class="hero-actions" style="--i:3">
             <a class="btn btn-sun" href="#pickStart" id="landGo">Завести питомца <span class="arr">${I.arrow}</span></a>
@@ -2795,7 +2795,7 @@
         <div class="card land-f"><span class="land-ic">AI</span><h3>ИИ-учитель</h3>
           <p>Объяснит любую тему и разберёт твои ошибки. Видит твой прогресс и подсказывает, что повторить.</p></div>
         <div class="card land-f"><span class="land-ic">IE</span><h3>Тренировка к экзаменам IELTS® и SAT®</h3>
-          <p>IELTS: Listening с двумя акцентами, Reading, Speaking и Writing с проверкой ИИ. SAT: Reading and Writing, Math и пробник с примерным баллом.</p></div>
+          <p>IELTS®: Listening с двумя акцентами, Reading, Speaking и Writing с проверкой ИИ. SAT®: Reading and Writing, Math и пробник с примерным баллом.</p></div>
         <div class="card land-f"><span class="land-ic">🔥</span><h3>План на день</h3>
           <p>Три коротких задания каждый день и серия дней подряд — чтобы учёба стала привычкой.</p></div>
         <div class="card land-f"><span class="land-ic">♥</span><h3>Питомец растёт</h3>
@@ -2938,7 +2938,7 @@
             <button class="btn btn-ghost btn-sm" data-leave="${c.id}">Выйти из класса</button></div>
           <div class="cl-board" id="board${c.id}"><span class="muted">Загружаю рейтинг…</span></div></div>`).join("")}</div>
       </section>
-      <section class="section"><div class="section-head"><h2>Я учитель</h2><p>Создай класс и раздай ученикам код. Ты будешь видеть их прогресс, серию дней и результаты IELTS.</p></div>
+      <section class="section"><div class="section-head"><h2>Я учитель</h2><p>Создай класс и раздай ученикам код. Ты будешь видеть их прогресс, серию дней и результаты IELTS®.</p></div>
         <form class="card cl-card cl-form" id="newClass"><input class="input" id="className" maxlength="40" placeholder="Название, например 9 «А» — английский" required>
           <button class="btn">Создать класс</button></form>
         <div class="cl-list">${data.teaching.map((c) => `<div class="card cl-card">
@@ -2985,7 +2985,7 @@
     const ago = (day) => { if (!day) return "давно"; const n = Math.round((new Date(Game.isoDay()) - new Date(day)) / 86400000); return n <= 0 ? "сегодня" : n === 1 ? "вчера" : `${n} дн. назад`; };
     box.innerHTML = d.students.length ? `
       <div class="cl-table-wrap"><table class="cl-table">
-        <thead><tr><th>Ученик</th><th>Питомец</th><th>За неделю</th><th>Точность</th><th>Дней из 7</th><th>Серия</th><th>Заходил</th><th>IELTS</th><th>Тест</th><th></th></tr></thead>
+        <thead><tr><th>Ученик</th><th>Питомец</th><th>За неделю</th><th>Точность</th><th>Дней из 7</th><th>Серия</th><th>Заходил</th><th>IELTS®</th><th>Тест</th><th></th></tr></thead>
         <tbody>${d.students.sort((a, b) => b.week_xp - a.week_xp).map((s) => `<tr>
           <td><b>${esc(s.username)}</b></td>
           <td>${s.pet ? `${esc(s.pet)} · ур. ${s.level}` : "—"}</td>
@@ -3023,7 +3023,7 @@
       <section class="page-head reveal shop-head"><div>
         <span class="eyebrow" style="--i:0">Магазин</span>
         <h1 style="--i:1">Наряди ${esc(pet.name)}</h1>
-        <p style="--i:2">Монеты дают за новые верные ответы (+2), задания IELTS (+5) и выполненный план на день (+20).
+        <p style="--i:2">Монеты дают за новые верные ответы (+2), задания IELTS® (+5) и выполненный план на день (+20).
           Нажми на вещь, чтобы примерить.</p>
         <div class="coins-big" style="--i:3">🪙 <b>${pet.coins || 0}</b> монет</div>
       </div>
@@ -3159,7 +3159,7 @@
             <button class="btn ${sleep ? "btn-sun" : ""}" id="restStop">${sleep ? "Разбудить" : "Закончить перерыв"}</button>
             <a class="btn btn-ghost" href="#/">На главную</a>
           </div>
-          ${sleep ? `<p class="muted rest-also">А пока можно: <a href="#/cards">повторить карточки</a>, <a href="#/ielts">позаниматься IELTS</a> или <a href="#/focus">поставить фокус-таймер</a>.</p>` : ""}
+          ${sleep ? `<p class="muted rest-also">А пока можно: <a href="#/cards">повторить карточки</a>, <a href="#/ielts">позаниматься IELTS®</a> или <a href="#/focus">поставить фокус-таймер</a>.</p>` : ""}
         </div>
       </section>
       ${sleep ? "" : `<section class="section">
@@ -3254,8 +3254,8 @@
     if (!p || !p.goal) return "Цель ученика пока не указана.";
     const parts = [`Цель ученика: ${Game.GOALS[p.goal].title}`];
     if (p.subjects && p.subjects.length) parts.push(`профильные предметы: ${p.subjects.join(", ")}`);
-    if (p.focus && p.focus.sat) parts.push(`в SAT упор на: ${Game.SAT_FOCUS[p.focus.sat] || "оба раздела"}`);
-    if (p.focus && p.focus.ielts && p.focus.ielts.length) parts.push(`в IELTS подтянуть: ${p.focus.ielts.join(", ")}`);
+    if (p.focus && p.focus.sat) parts.push(`в SAT® упор на: ${Game.SAT_FOCUS[p.focus.sat] || "оба раздела"}`);
+    if (p.focus && p.focus.ielts && p.focus.ielts.length) parts.push(`в IELTS® подтянуть: ${p.focus.ielts.join(", ")}`);
     if (p.focus && p.focus.brain) parts.push(`зачем: ${(BRAIN_FOCUS.find((b) => b[0] === p.focus.brain) || [, ""])[1]}`);
     parts.push(`время в день: ${Game.PACE[p.pace || "normal"].title}`);
     return parts.join("; ") + ".";
@@ -3292,9 +3292,9 @@
       </div>
 
       ${s.goal ? step(3, "На что сделать упор", "") : ""}
-      ${showSat ? `<div class="focus-row reveal"><b>SAT</b><div class="modes light" id="satFocus">
+      ${showSat ? `<div class="focus-row reveal"><b>SAT®</b><div class="modes light" id="satFocus">
           ${[["rw", "Reading and Writing"], ["m", "Math"], ["both", "Поровну"]].map(([k, n]) => `<button type="button" data-v="${k}" class="${s.focus.sat === k ? "sel" : ""}">${n}</button>`).join("")}</div></div>` : ""}
-      ${showIelts ? `<div class="focus-row reveal"><b>IELTS — что подтянуть</b><div class="chip-pick" id="ieltsFocus">
+      ${showIelts ? `<div class="focus-row reveal"><b>IELTS® — что подтянуть</b><div class="chip-pick" id="ieltsFocus">
           ${IELTS_SKILLS.map((k) => `<button type="button" class="pill ${s.focus.ielts.includes(k) ? "sel" : ""}" data-v="${k}">${k}</button>`).join("")}</div></div>` : ""}
       ${showBrain ? `<div class="focus-row reveal"><b>Зачем учишься</b><div class="chip-pick" id="brainFocus">
           ${BRAIN_FOCUS.map(([k, n]) => `<button type="button" class="pill ${s.focus.brain === k ? "sel" : ""}" data-v="${k}">${n}</button>`).join("")}</div></div>` : ""}
@@ -3487,7 +3487,7 @@
     setPose($("#satPet"), ok ? "happy" : "sad", 2500);
     if (res.levelUp) { confetti(); toast(`${esc(pet.name)} достиг уровня ${Game.level(pet)}!`, "★"); }
     $("#satNext").onclick = () => { sat.cur = pickSatQuestion(); sat.answered = false; satPracticeView(); window.scrollTo({ top: $("#satMain").offsetTop - 80, behavior: "smooth" }); };
-    if ($("#satAsk")) $("#satAsk").onclick = () => askTutor(`Задание SAT${q.p ? ` (текст: «${q.p}»)` : ""}: «${q.q}». Правильный ответ — «${right}», я ответил(а) «${Array.isArray(q.o) ? q.o[chosen] : chosen}». Объясни, почему так, и как решать такие задания быстрее.`);
+    if ($("#satAsk")) $("#satAsk").onclick = () => askTutor(`Задание к экзамену SAT®${q.p ? ` (текст: «${q.p}»)` : ""}: «${q.q}». Правильный ответ — «${right}», я ответил(а) «${Array.isArray(q.o) ? q.o[chosen] : chosen}». Объясни, почему так, и как решать такие задания быстрее.`);
     updateHeader("sat");
   }
 
