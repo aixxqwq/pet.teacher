@@ -41,7 +41,7 @@ def load_env():
 load_env()
 from . import db, tutor  # noqa: E402  (tutor читает переменные окружения при импорте)
 
-AI_DAILY_LIMIT = int(os.getenv("AI_DAILY_LIMIT", "60"))   # сколько запросов к ИИ в день на одного ученика
+AI_DAILY_LIMIT = int(os.getenv("AI_DAILY_LIMIT", "30"))   # сколько запросов к ИИ в день на одного ученика
 # логины админов через запятую: ADMIN_USERS=aisha
 ADMINS = {u.strip().lower() for u in os.getenv("ADMIN_USERS", "").split(",") if u.strip()}
 
