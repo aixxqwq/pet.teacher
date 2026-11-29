@@ -3340,7 +3340,7 @@
   // ============================================================
   //  Мини-подготовка к SAT: тренировка по темам и мини-пробник
   // ============================================================
-  let sat = { tab: "rw", domain: "all", cur: null, answered: false, mock: null };
+  let sat = { tab: "rw", domain: "all", warm: false, cur: null, answered: false, mock: null };
   const LETTERS = ["A", "B", "C", "D"];
 
   /** Все задания SAT: наши + те, что составил ИИ. */
@@ -3348,9 +3348,9 @@
     const ai = Game.loadSat().ai || [];
     return (window.SAT ? window.SAT.Q : []).concat(ai);
   }
-  function satProgress(section, domain) {
+  function satProgress(section, domain, warm) {
     const s = Game.loadSat();
-    const list = satPool().filter((q) => q.s === section && (!domain || domain === "all" || q.d === domain));
+    const list = satPool().filter((q) => q.s === section && (!domain || domain === "all" || q.d === domain) && (warm === undefined || !!q.warm === warm));
     return { solved: list.filter((q) => s.solved[q.id]).length, total: list.length };
   }
   /** Перемешать варианты (чтобы правильный не стоял всегда на одном месте). Числа — по возрастанию, как на SAT. */
@@ -3365,14 +3365,15 @@
   function pickSatQuestion() { const q = pickSatRaw(); return q ? satShuffle(q) : q; }
   function pickSatRaw() {
     const s = Game.loadSat();
-    const list = satPool().filter((q) => q.s === sat.tab && (sat.domain === "all" || q.d === sat.domain));
+    const list = satPool().filter((q) => q.s === sat.tab && (sat.domain === "all" || q.d === sat.domain) && !!q.warm === sat.warm);
     const fresh = list.filter((q) => !s.solved[q.id] && (!sat.cur || q.id !== sat.cur.id));
     const from = fresh.length ? fresh : list.filter((q) => !sat.cur || q.id !== sat.cur.id);
     return from.length ? from[Math.floor(Math.random() * from.length)] : list[0];
   }
+  const satText = (t) => esc(t).replace(/&lt;(\/?)u&gt;/g, "<$1u>").replace(/\n/g, "<br>");
   const satAnswerOk = (q, v) => {
     if (Array.isArray(q.o)) return v === q.a;
-    const t = String(v).trim().replace(",", ".").replace(/\s+/g, "");
+    const t = String(v).trim().replace("−", "-").replace(",", ".").replace(/\s+/g, "");
     const fr = t.match(/^(-?\d+)\/(\d+)$/);            // дробь 3/4 — тоже число
     if (fr && +fr[2]) return (q.acc || [q.a]).some((x) => Math.abs(+x - fr[1] / fr[2]) < 1e-9);
     return (q.acc || [q.a]).some((x) => x === t || (!isNaN(+x) && !isNaN(+t) && t !== "" && Math.abs(+x - +t) < 1e-9));
@@ -3422,7 +3423,7 @@
   }
 
   function satQuestionHTML(q, i, opts = {}) {
-    const passage = q.p ? `<div class="sat-passage">${esc(q.p).replace(/\n/g, "<br>")}</div>` : "";
+    const passage = q.p ? `<div class="sat-passage">${satText(q.p)}</div>` : "";
     const body = Array.isArray(q.o)
       ? `<div class="sat-opts">${q.o.map((o, k) => `<button class="opt" data-k="${k}" style="--i:${k}" ${opts.disabled ? "disabled" : ""}><span class="l">${LETTERS[k]}</span><span>${esc(o)}</span></button>`).join("")}</div>`
       : `<div class="sat-grid"><input class="input sat-in" id="satIn${i}" inputmode="decimal" autocomplete="off" placeholder="Твой ответ" value="${esc(opts.value || "")}" ${opts.disabled ? "disabled" : ""}>
@@ -3434,9 +3435,10 @@
     const D = window.SAT.DOMAINS[sat.tab];
     if (!sat.cur || sat.cur.s !== sat.tab) { sat.cur = pickSatQuestion(); sat.answered = false; }
     const q = sat.cur;
-    const pr = satProgress(sat.tab, sat.domain);
+    const pr = satProgress(sat.tab, sat.domain, sat.warm);
     $("#satMain").innerHTML = `
-      <div class="chip-pick" id="satDomains">
+      <div class="modes light" id="satLevel"><button data-w="0" class="${sat.warm ? "" : "sel"}">Уровень экзамена</button><button data-w="1" class="${sat.warm ? "sel" : ""}">Разминка</button></div>
+      <div class="chip-pick" id="satDomains" style="margin-top:12px">
         <button class="pill ${sat.domain === "all" ? "sel" : ""}" data-d="all">Все темы</button>
         ${Object.entries(D).map(([k, d]) => `<button class="pill ${sat.domain === k ? "sel" : ""}" data-d="${k}" title="${esc(d.ru)}">${d.title}</button>`).join("")}
       </div>
@@ -3453,6 +3455,7 @@
         <button class="btn btn-ghost btn-sm" id="satSkip">Другой вопрос</button>
         <button class="btn btn-ghost btn-sm" id="satAI">✦ Ещё задания от ИИ</button>
       </div>`;
+    $$("#satLevel button").forEach((b) => b.onclick = () => { sat.warm = b.dataset.w === "1"; sat.cur = null; satPracticeView(); });
     $$("#satDomains .pill").forEach((b) => b.onclick = () => { sat.domain = b.dataset.d; sat.cur = null; satPracticeView(); });
     $("#satSkip").onclick = () => { sat.cur = pickSatQuestion(); sat.answered = false; satPracticeView(); };
     $("#satAI").onclick = () => satMoreAI($("#satAI"));
@@ -3510,26 +3513,47 @@
       s.ai = (s.ai || []).concat(items).slice(-200);
       Game.saveSat(s);
       toast(`Добавлено ${items.length} новых заданий от ИИ`, "✦");
-      sat.domain = dom; sat.cur = items[0]; sat.answered = false;
+      sat.domain = dom; sat.warm = false; sat.cur = items[0]; sat.answered = false;
       satPracticeView();
     } catch (e) { toast(esc(e.message), "!"); btn.disabled = false; btn.textContent = "✦ Ещё задания от ИИ"; }
   }
 
-  // ---------- мини-пробник: 12 вопросов R&W (15 мин) + 10 Math (16 мин) ----------
-  const SAT_MOCK = { rw: { n: { cs: 3, ii: 3, sec: 3, ei: 3 }, min: 15 }, m: { n: { alg: 3, adv: 3, data: 2, geo: 2 }, min: 16 } };
-  function satBuildModule(section) {
-    const pool = (window.SAT ? window.SAT.Q : []).filter((q) => q.s === section);
+  // ---------- мини-пробник: как на экзамене, каждый раздел — два модуля, сложность второго зависит от первого ----------
+  const SAT_PARTS = ["rw1", "rw2", "m1", "m2"];
+  const SAT_MOCK = {       // доли тем и время на вопрос — как в Digital SAT
+    rw: { n: { cs: 3, ii: 3, sec: 2, ei: 2 }, count: 10, min: 12, title: "Reading and Writing" },
+    m: { n: { alg: 3, adv: 3, data: 1, geo: 1 }, count: 8, min: 13, title: "Math" },
+  };
+  const satSec = (part) => part.slice(0, -1);
+  /** level: "mix" — первый модуль, "hard" / "easy" — второй. */
+  function satBuildModule(section, level, used = []) {
+    const pool = window.SAT.Q.filter((q) => q.s === section && !used.includes(q.id));
+    const want = { mix: [2, 3, 1], hard: [3, 2, 1], easy: [1, 2, 3] }[level];
     const out = [];
     Object.entries(SAT_MOCK[section].n).forEach(([d, n]) => {
-      const list = pool.filter((q) => q.d === d).sort(() => Math.random() - 0.5);
-      out.push(...list.slice(0, n).map(satShuffle));
+      const by = (k) => pool.filter((q) => q.d === d && q.diff === k).sort(() => Math.random() - 0.5);
+      const order = level === "mix" ? [by(2)[0], by(3)[0], by(1)[0]].concat(by(2).slice(1)) : want.flatMap(by);
+      const got = [];
+      order.forEach((q) => {
+        if (!q || got.length >= n || got.includes(q)) return;
+        if (section === "m" && !q.o && out.concat(got).filter((x) => !x.o).length >= 2) return;
+        got.push(q);
+      });
+      const rest = pool.filter((q) => q.d === d && !got.includes(q)).sort((x, y) => !x.o - !y.o || (level === "hard" ? y.diff - x.diff : x.diff - y.diff));
+      while (got.length < n && rest.length) got.push(rest.shift());
+      // в Math около четверти ответов нужно вписать самому
+      out.push(...got.sort((x, y) => x.diff - y.diff).map(satShuffle));
     });
-    return out.sort((a, b) => (a.diff || 1) - (b.diff || 1));
+    return section === "m" ? out.sort((x, y) => x.diff - y.diff) : out;      // R&W — по темам, Math — от простого к сложному
   }
-  function satScore(qs, answers) {
-    let got = 0, max = 0, right = 0;
-    qs.forEach((q, i) => { const w = 1 + ((q.diff || 1) - 1) * 0.35; max += w; if (satAnswerOk(q, answers[i])) { got += w; right++; } });
-    return { right, total: qs.length, score: Math.round((200 + 600 * (max ? got / max : 0)) / 10) * 10 };
+  const satRight = (qs, ans) => qs.filter((q, i) => satAnswerOk(q, ans[i])).length;
+  /** Примерный балл раздела. Как на SAT, после лёгкого второго модуля высокий балл получить нельзя. */
+  function satScore(m, sec) {
+    const qs = m.qs[sec + "1"].concat(m.qs[sec + "2"]);
+    const right = satRight(m.qs[sec + "1"], m.ans[sec + "1"]) + satRight(m.qs[sec + "2"], m.ans[sec + "2"]);
+    const p = right / qs.length;
+    const score = m.level[sec] === "hard" ? 300 + 500 * p : 200 + 400 * p;
+    return { right, total: qs.length, score: Math.round(score / 10) * 10, level: m.level[sec] };
   }
 
   function satMockView() {
@@ -3539,15 +3563,15 @@
       const last = Game.loadSat().mocks.slice(-3).reverse();
       box.innerHTML = `
         <h2 class="lr-title">Мини-пробный SAT</h2>
-        <p class="muted">Две части, как на настоящем экзамене, только короче. Ответы и объяснения — в конце. Время идёт, как на экзамене.</p>
+        <p class="muted">Уровень настоящего экзамена: два раздела по два модуля. Если хорошо решишь первый модуль, второй будет сложнее — и балл выше. Вернуться в законченный модуль нельзя.</p>
         <div class="mock-parts">
-          <div class="card white"><b>1. Reading and Writing</b><span class="muted">12 вопросов · ${SAT_MOCK.rw.min} минут</span></div>
-          <div class="card white"><b>2. Math</b><span class="muted">10 вопросов · ${SAT_MOCK.m.min} минут · калькулятор можно</span></div>
+          <div class="card white"><b>1. Reading and Writing</b><span class="muted">2 модуля: по ${SAT_MOCK.rw.count} вопросов и ${SAT_MOCK.rw.min} минут</span></div>
+          <div class="card white"><b>2. Math</b><span class="muted">2 модуля: по ${SAT_MOCK.m.count} вопросов и ${SAT_MOCK.m.min} минут, калькулятор можно</span></div>
         </div>
         <button class="btn btn-sun" id="mockStart" style="margin-top:18px">Начать пробник <span class="arr">${I.arrow}</span></button>
         ${last.length ? `<div class="sat-last"><b>Прошлые попытки</b>${last.map((x) => `<div class="essay-row"><span class="et">${new Date(x.at).toLocaleDateString("ru-RU")}</span><b>${x.total}</b><span class="muted">R&amp;W ${x.rw} · Math ${x.m}</span></div>`).join("")}</div>` : ""}`;
       $("#mockStart").onclick = () => {
-        sat.mock = { phase: "run", part: "rw", i: 0, qs: { rw: satBuildModule("rw"), m: satBuildModule("m") }, ans: { rw: [], m: [] }, end: Date.now() + SAT_MOCK.rw.min * 60000 };
+        sat.mock = { phase: "run", part: "rw1", i: 0, qs: { rw1: satBuildModule("rw", "mix"), m1: satBuildModule("m", "mix") }, ans: { rw1: [], rw2: [], m1: [], m2: [] }, level: {}, end: Date.now() + SAT_MOCK.rw.min * 60000 };
         satMockView();
       };
       return;
@@ -3556,7 +3580,7 @@
     const qs = m.qs[m.part], q = qs[m.i], a = m.ans[m.part][m.i];
     box.innerHTML = `
       <div class="quiz-top">
-        <span class="chip">${m.part === "rw" ? "Reading and Writing" : "Math"}</span>
+        <span class="chip">${SAT_MOCK[satSec(m.part)].title}</span><span class="chip">Модуль ${m.part.slice(-1)} из 2</span>
         <span class="chip">Вопрос ${m.i + 1} из ${qs.length}</span>
         <span class="sp"></span>
         <span class="chip sat-timer" id="satTimer">--:--</span>
@@ -3566,7 +3590,7 @@
       <div class="row sat-actions">
         <button class="btn btn-ghost btn-sm" id="mPrev" ${m.i ? "" : "disabled"}>← Назад</button>
         ${m.i < qs.length - 1 ? `<button class="btn btn-sm" id="mNext">Дальше <span class="arr">${I.arrow}</span></button>`
-          : `<button class="btn btn-sun btn-sm" id="mFinish">${m.part === "rw" ? "Закончить часть и перейти к Math" : "Завершить пробник"}</button>`}
+          : `<button class="btn btn-sun btn-sm" id="mFinish">${m.part === "m2" ? "Завершить пробник" : "Закончить модуль"}</button>`}
       </div>`;
     if (Array.isArray(q.o)) {
       $$(".sat-opts .opt").forEach((b) => {
@@ -3579,7 +3603,7 @@
     if ($("#mNext")) $("#mNext").onclick = () => { m.i++; satMockView(); };
     if ($("#mFinish")) $("#mFinish").onclick = () => {
       const empty = qs.filter((x, k) => m.ans[m.part][k] == null || m.ans[m.part][k] === "").length;
-      if (empty && !confirm(`Без ответа: ${empty}. Всё равно закончить эту часть?`)) return;
+      if (empty && !confirm(`Без ответа: ${empty}. Всё равно закончить модуль?`)) return;
       satMockNextPart();
     };
     clearInterval(m.timer);
@@ -3587,7 +3611,7 @@
       const left = Math.max(0, m.end - Date.now());
       const el = $("#satTimer");
       if (el) { el.textContent = `${String(Math.floor(left / 60000)).padStart(2, "0")}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}`; el.classList.toggle("low", left < 60000); }
-      if (!left) { toast("Время части вышло", "⏱"); satMockNextPart(); }
+      if (!left) { toast("Время модуля вышло", "⏱"); satMockNextPart(); }
     };
     tick();
     m.timer = setInterval(tick, 1000);
@@ -3597,14 +3621,26 @@
   function satMockNextPart() {
     const m = sat.mock;
     clearInterval(m.timer);
-    if (m.part === "rw") { m.part = "m"; m.i = 0; m.end = Date.now() + SAT_MOCK.m.min * 60000; satMockView(); return; }
+    const next = SAT_PARTS[SAT_PARTS.indexOf(m.part) + 1];
+    if (next) {
+      const sec = satSec(next);
+      if (next.endsWith("2")) {           // второй модуль подбираем по результату первого
+        const first = m.qs[sec + "1"];
+        m.level[sec] = satRight(first, m.ans[sec + "1"]) / first.length >= 0.6 ? "hard" : "easy";
+        m.qs[next] = satBuildModule(sec, m.level[sec], first.map((q) => q.id));
+      }
+      m.part = next; m.i = 0; m.end = Date.now() + SAT_MOCK[sec].min * 60000;
+      satMockView();
+      window.scrollTo({ top: $("#satMain").offsetTop - 80, behavior: "smooth" });
+      return;
+    }
     m.phase = "done";
-    const rw = satScore(m.qs.rw, m.ans.rw), mm = satScore(m.qs.m, m.ans.m);
+    const rw = satScore(m, "rw"), mm = satScore(m, "m");
     m.result = { rw, m: mm, total: rw.score + mm.score };
     const s = Game.loadSat();
     s.mocks = (s.mocks || []).concat({ at: Date.now(), rw: rw.score, m: mm.score, total: m.result.total }).slice(-20);
     Game.saveSat(s);
-    const answered = [...m.ans.rw, ...m.ans.m].filter((x) => x != null && x !== "").length;
+    const answered = Object.values(m.ans).flat().filter((x) => x != null && x !== "").length;
     pet.xp += 40; pet.fun = Math.min(10, pet.fun + 1); Game.savePet(pet);
     Game.track({ sat: answered, xp: 40 });
     confetti();
@@ -3612,6 +3648,7 @@
     updateHeader("sat");
   }
 
+  const SAT_LVL = { hard: "модуль 2: сложный", easy: "модуль 2: обычный" };
   function satMockResult() {
     const m = sat.mock, r = m.result;
     const review = (part) => m.qs[part].map((q, i) => {
@@ -3619,19 +3656,19 @@
       const yours = a == null || a === "" ? "нет ответа" : Array.isArray(q.o) ? `${LETTERS[a]}) ${q.o[a]}` : a;
       const right = Array.isArray(q.o) ? `${LETTERS[q.a]}) ${q.o[q.a]}` : q.a;
       return `<details class="sat-rev ${ok ? "good" : "bad"}"><summary><span>${ok ? "✓" : "✗"}</span> ${i + 1}. ${esc(q.q.slice(0, 90))}${q.q.length > 90 ? "…" : ""}</summary>
-        ${q.p ? `<div class="sat-passage">${esc(q.p).replace(/\n/g, "<br>")}</div>` : ""}
+        ${q.p ? `<div class="sat-passage">${satText(q.p)}</div>` : ""}
         <p>Твой ответ: <b>${esc(String(yours))}</b>${ok ? "" : ` · Правильно: <b>${esc(right)}</b>`}</p><p class="muted">${esc(q.e || "")}</p></details>`;
     }).join("");
     $("#satMain").innerHTML = `
       <h2 class="lr-title">Результат пробника</h2>
       <div class="mock-res">
         <div class="mock-band big"><span>Итог (примерно)</span><b>${r.total}</b><small>из 1600</small></div>
-        <div class="mock-band"><span>Reading and Writing</span><b>${r.rw.score}</b><small>${r.rw.right}/${r.rw.total} верно</small></div>
-        <div class="mock-band"><span>Math</span><b>${r.m.score}</b><small>${r.m.right}/${r.m.total} верно</small></div>
+        <div class="mock-band"><span>Reading and Writing</span><b>${r.rw.score}</b><small>${r.rw.right}/${r.rw.total} верно</small><small>${SAT_LVL[r.rw.level]}</small></div>
+        <div class="mock-band"><span>Math</span><b>${r.m.score}</b><small>${r.m.right}/${r.m.total} верно</small><small>${SAT_LVL[r.m.level]}</small></div>
       </div>
-      <p class="hint" style="margin-top:12px">Это грубая оценка по короткому пробнику: настоящий SAT длиннее и адаптивный. Смотри на рост баллов от попытки к попытке. +40 XP за пробник.</p>
-      <h3 class="lr-title" style="margin-top:22px">Разбор: Reading and Writing</h3>${review("rw")}
-      <h3 class="lr-title" style="margin-top:22px">Разбор: Math</h3>${review("m")}
+      <p class="hint" style="margin-top:12px">Это грубая оценка: настоящий SAT почти втрое длиннее, а официальная шкала закрыта. Смотри на рост баллов от попытки к попытке. +40 XP за пробник.</p>
+      <h3 class="lr-title" style="margin-top:22px">Разбор: Reading and Writing</h3>${review("rw1")}${review("rw2")}
+      <h3 class="lr-title" style="margin-top:22px">Разбор: Math</h3>${review("m1")}${review("m2")}
       <div class="row" style="margin-top:18px"><button class="btn btn-sun" id="mockAgain">Пройти ещё раз</button></div>`;
     $("#mockAgain").onclick = () => { sat.mock = null; satMockView(); };
   }
