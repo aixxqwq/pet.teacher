@@ -110,7 +110,7 @@
       reg.style.display = a ? "none" : "";
       document.body.classList.toggle("guest", !a);
       acc.onclick = (e) => { if (!Api.auth()) { e.preventDefault(); accMode = "login"; go("#/account"); } };
-      reg.onclick = (e) => { e.preventDefault(); accMode = "register"; go("#/account"); };
+      reg.onclick = (e) => { e.preventDefault(); startRegister(); };
     }
     // строка сверху (компьютер): дата, колокольчик с карточками, питомец
     const now = new Date();
@@ -161,11 +161,14 @@
   new MutationObserver(() => $$(GROW).forEach(autoGrow)).observe($("#view"), { childList: true });
   window.addEventListener("resize", () => $$(GROW).forEach(autoGrow));
 
-  // пункт плана «вопросы по профильным предметам» сразу открывает учёбу на профильном предмете
+  // пункт плана с предметом сразу открывает учёбу на этом предмете
   document.addEventListener("click", (e) => {
-    if (!e.target.closest('.plan-item[data-id="subj"]')) return;
-    const subj = ((Game.loadProfile() || {}).subjects || []).filter((t) => Game.TOPICS[t]);
-    if (subj.length && !subj.includes(learn.topic)) learn = { topic: subj[0], level: Game.TOPICS[subj[0]][0] };
+    const a = e.target.closest(".plan-item[data-topic]");
+    if (!a) return;
+    const topic = a.dataset.topic;
+    if (!Game.TOPICS[topic] || learn.topic === topic) return;
+    const lv = topic === "Английский" && pet.placement && Game.TOPICS[topic].includes(pet.placement.level) ? pet.placement.level : Game.TOPICS[topic][0];
+    learn = { topic, level: lv };
   });
 
   // ============================================================
@@ -212,6 +215,8 @@
       card("yellow", ICO.cal, "Серия дней подряд", `${st} ${plural(st, "день", "дня", "дней")}`) +
       card("green", ICO.lvl, "Уровень питомца", lv, lv);
   }
+  /** Готовится к SAT, но не к IELTS: на главной показываем SAT. */
+  const satOnly = () => { const p = Game.loadProfile(); return !!p && p.goals.includes("sat") && !p.goals.includes("ielts"); };
   /** Короткие напоминания справа от приветствия (как в макете). */
   function reminders() {
     const items = [];
@@ -222,6 +227,7 @@
       : ["r", "✓", "Все карточки повторены. Добавь новые слова.", "#/cards"]);
     const low = STATS.find((x) => pet[x.key] <= 3);
     items.push(low ? ["b", "!", `${low.name} питомца на низком уровне<br><small>${low.hint}</small>`, low.key === "energy" ? "#/" : "#/learn"]
+      : satOnly() ? ["b", "✎", "Пробник SAT®<br><small>Узнай свой примерный балл</small>", "#/sat"]
       : ["b", "♪", "Listening с двумя акцентами<br><small>Попробуй британский и американский</small>", "#/ielts"]);
     return items.map(([c, ic, t, href]) => `<a class="card note" href="${href === "plan" ? "#/" : href}"${href === "plan" ? ' data-plan="1"' : ""}><span class="sq ${c}">${ic}</span><p>${t}</p><span class="arr">›</span></a>`).join("");
   }
@@ -333,17 +339,17 @@
       : doneN ? "Серия на сегодня засчитана. Выполни весь план — получишь награду." : `Выполни весь план и получи +${Game.PLAN_REWARD.xp} XP и ${Game.PLAN_REWARD.coins} монет.`;
     const prof = Game.loadProfile();
     const goalLine = prof && prof.goal
-      ? `<div class="plan-goal"><span class="chip">Цель: ${esc(Game.GOALS[prof.goal].title)}${prof.subjects && prof.subjects.length ? " · " + esc(prof.subjects.slice(0, 3).join(", ")) + (prof.subjects.length > 3 ? "…" : "") : ""} · ${Game.PACE[prof.pace || "normal"].title} в день</span><a href="#/setup">Изменить</a></div>`
-      : `<a class="plan-ask" href="#/setup"><b>К чему готовишься?</b><span>Экзамены SAT® и IELTS® или школьные предметы — ответь на 4 вопроса, и план подстроится под тебя</span><i>${I.arrow}</i></a>`;
+      ? `<div class="plan-goal"><span class="chip">Цель: ${esc(prof.goals.map((g) => Game.GOALS[g].title).join(", "))}${prof.subjects && prof.subjects.length ? " · " + esc(prof.subjects.slice(0, 3).join(", ")) + (prof.subjects.length > 3 ? "…" : "") : ""} · ${Game.PACE[prof.pace || "normal"].title} в день</span><a href="#/setup">Изменить</a></div>`
+      : `<a class="plan-ask" href="#/setup"><b>К чему готовишься?</b><span>Экзамены SAT® и IELTS® или школьные предметы — ответь на пару вопросов, и план подстроится под тебя</span><i>${I.arrow}</i></a>`;
     return `<div class="card plan ${all ? "all" : ""}">
       <div class="plan-head">
         <div><h2>План на сегодня</h2><p class="muted">${note}</p>${goalLine}</div>
         <div class="streak ${streak ? "on" : ""} ${risk ? "risk" : ""}" title="Дней подряд, когда ты выполнял(а) хотя бы один пункт плана">
           <span class="fire">🔥</span><b>${streak}</b><span>${plural(streak, "день", "дня", "дней")} подряд</span></div>
       </div>
-      <div class="plan-list">${plan.map((p) => `<a class="plan-item ${p.done ? "done" : ""}" href="${p.href}" data-id="${p.id}">
+      <div class="plan-list">${plan.map((p) => `<a class="plan-item ${p.done ? "done" : ""}" href="${p.href}" data-id="${p.id}"${p.topic ? ` data-topic="${esc(p.topic)}"` : ""}>
         <span class="plan-check">${p.done ? "✓" : ""}</span>
-        <span class="plan-t">${p.title}<span class="plan-bar"><i style="width:${(p.got / p.goal) * 100}%"></i></span></span>
+        <span class="plan-t"><span>${p.title}</span>${p.tag ? `<small class="plan-tag">${p.tag}</small>` : ""}<span class="plan-bar"><i style="width:${(p.got / p.goal) * 100}%"></i></span></span>
         <span class="plan-n">${p.got}/${p.goal}</span></a>`).join("")}</div>
     </div>`;
   }
@@ -372,7 +378,7 @@
             <ul class="quick">
               <li><a href="#/learn"><i class="c-blue">→</i>Продолжить учёбу</a></li>
               <li><a href="#/cards"><i class="c-yellow">→</i>Повторить карточки</a></li>
-              <li><a href="#/ielts"><i class="c-red">→</i><u>Тест к IELTS®</u></a></li>
+              <li><a href="#/${satOnly() ? "sat" : "ielts"}"><i class="c-red">→</i><u>${satOnly() ? "Тренировка SAT®" : "Тест к IELTS®"}</u></a></li>
               <li><a href="#/tutor"><i class="c-blue">→</i>Спросить учителя</a></li>
             </ul>
             <div class="hello-lvl">Уровень <b id="fcLevel">${Game.level(pet)}</b>
@@ -2431,7 +2437,16 @@
     </div>`;
   }
 
+  /** Регистрация: новичок проходит её вместе с выбором питомца, а у кого питомец уже есть — на странице аккаунта. */
+  function startRegister() {
+    accMode = "register";
+    if (pet) { if (currentRoute() === "account") accountPage(); else go("#/account"); return; }
+    if (wiz.step > 1) wiz.step = 1;
+    if (onPick()) choosePage(); else go("#/new");
+  }
+
   async function accountPage() {
+    if (accMode === "register" && !pet && !Api.auth()) accMode = "login";
     view.innerHTML = `<section class="page-head reveal"><div>
         <span class="eyebrow" style="--i:0">Аккаунт</span>
         <h1 style="--i:1">${Api.auth() ? "Твой аккаунт" : "Вход"}</h1>
@@ -2488,14 +2503,14 @@
         <span class="hint">${accMode === "register" ? "Текущий прогресс в этом браузере перенесётся в новый аккаунт." : "Если в аккаунте уже есть прогресс, он загрузится на этот компьютер."}
           Пароль хранится на сервере только в зашифрованном виде.</span>
       </form>`;
-    $$("#accTabs button").forEach((b) => b.onclick = () => { accMode = b.dataset.m; accountPage(); });
+    $$("#accTabs button").forEach((b) => b.onclick = () => { if (b.dataset.m === "register" && !pet) return startRegister(); accMode = b.dataset.m; accountPage(); });
     $("#authForm").onsubmit = async (e) => {
       e.preventDefault();
       $("#aErr").textContent = "";
       try {
         const how = await Api.login($("#aUser").value.trim(), $("#aPass").value, accMode === "register");
         toast(how === "pulled" ? "Вход выполнен, прогресс загружен" : "Готово! Прогресс сохранён в аккаунте");
-        location.hash = "#/";
+        location.hash = pet && !Game.loadProfile() ? "#/setup" : "#/";      // без анкеты план не составить
         location.reload();
       } catch (err) {
         $("#aErr").textContent = err.message;
@@ -2778,7 +2793,94 @@
   // ============================================================
   //  Выбор питомца
   // ============================================================
+  // черновик регистрации (пароль сюда не сохраняем)
+  let wiz = { step: 1, s: null, user: "" };
+  /** Сейчас открыт выбор питомца (у новичка он вместо любой страницы, кроме входа и конфиденциальности). */
+  const onPick = () => !pet && !/^#\/(account|privacy)$/.test(location.hash);
+
+  /** Шаги регистрации после выбора питомца: цели → предметы → аккаунт. */
+  async function wizardPage() {
+    if (!wiz.s) wiz.s = newSurvey();
+    const s = wiz.s;
+    const h = Api.health() || await Api.checkServer();
+    const needAcc = h.ok && !Api.auth();
+    const total = needAcc ? 4 : 3;
+    if (wiz.step > total) wiz.step = total;
+    if (!onPick()) return;
+    const last = wiz.step === total;
+    const acc = `<form class="card white auth-form" id="wizForm" autocomplete="on">
+        <div class="field"><label for="aUser">Логин</label><input class="input" id="aUser" autocomplete="username" required minlength="3" maxlength="24" value="${esc(wiz.user)}"></div>
+        <div class="field"><label for="aPass">Пароль</label><input class="input" id="aPass" type="password" autocomplete="new-password" required minlength="6" placeholder="минимум 6 символов"></div>
+        <label class="age-ok"><input type="checkbox" id="aAge" required><span>Мне есть 18 лет или родитель (опекун) разрешил мне пользоваться сайтом и ИИ-учителем.</span></label>
+        <a class="hint age-link" href="#/privacy">Конфиденциальность</a>
+        <div class="auth-err" id="aErr" role="alert"></div>
+      </form>`;
+    const heads = { 2: ["Твои цели", "К чему готовимся?", "По твоим ответам питомец составит план на день."],
+      3: ["Предметы", "Что тебе интересно?", "Выбери сколько хочешь. Если пока не знаешь, можно оставить пустым."],
+      4: ["Аккаунт", "Последний шаг", "Придумай логин и пароль: питомец, план и прогресс сохранятся и откроются на другом устройстве."] };
+    const [eye, title, text] = heads[wiz.step];
+    view.innerHTML = `
+      <div class="wiz-bar" role="progressbar" aria-valuemin="1" aria-valuemax="${total}" aria-valuenow="${wiz.step}">${Array.from({ length: total }, (_, i) => `<i class="${i < wiz.step ? "on" : ""}"></i>`).join("")}</div>
+      <section class="page-head reveal"><div>
+        <span class="eyebrow" style="--i:0">${eye}</span><h1 style="--i:1">${title}</h1><p style="--i:2">${text}</p></div>
+        <div class="pet-box">${Pets.petSVG(pick.animal, wiz.step === 4 ? "proud" : wiz.step === 3 ? "focus" : "read")}</div></section>
+      ${wiz.step === 2 ? surveyGoals(s) : wiz.step === 3 ? surveySubjects(s) : acc}
+      <div class="setup-go">
+        <button class="btn btn-ghost" id="wizBack" type="button">Назад</button>
+        <button class="btn btn-sun" id="wizNext" ${wiz.step === 4 ? `form="wizForm"` : `type="button"`}>${wiz.step === 4 ? "Создать аккаунт" : last ? "Завести питомца" : "Дальше"} <span class="arr">${I.arrow}</span></button>
+        ${wiz.step === 4 ? `<button class="btn btn-ghost" id="wizGuest" type="button">Пока без аккаунта</button>` : ""}
+        <span class="muted" id="setupHint" hidden>Выбери цель, чтобы продолжить.</span>
+      </div>`;
+    window.scrollTo(0, 0);
+    const check = () => { if (wiz.step !== 2) return; $("#wizNext").disabled = !s.goals.length; $("#setupHint").hidden = !!s.goals.length; };
+    if (wiz.step < 4) bindSurvey(s, check);
+    check();
+    $("#wizBack").onclick = () => { wiz.step -= 1; choosePage(); };
+    /** Питомец и анкета — в хранилище браузера (при регистрации они сразу уйдут в аккаунт). */
+    const create = () => { const p = Game.newPet(pick.name.trim(), pick.animal); saveSurvey(s); p.topic = learn.topic; p.level = learn.level; Game.savePet(p); return p; };
+    const finish = (p) => {
+      pet = p;
+      const name = pick.name.trim();
+      pick = { animal: pick.animal, name: "" };
+      wiz = { step: 1, s: null, user: "" };
+      confetti();
+      go("#/");
+      toast(`Привет, ${esc(name)}!`, "♥");
+    };
+    if (wiz.step === 4) {
+      $("#aUser").oninput = (e) => (wiz.user = e.target.value);
+      $("#wizGuest").onclick = () => finish(create());
+      $("#wizForm").onsubmit = async (e) => {
+        e.preventDefault();
+        if ($("#wizNext").disabled) return;
+        $("#aErr").textContent = "";
+        $("#wizNext").disabled = true;
+        const user = $("#aUser").value.trim(), pass = $("#aPass").value;
+        const p = create();
+        try {
+          await Api.login(user, pass, true);
+        } catch (err) {
+          if (!Api.auth()) {          // аккаунт не создан — остаёмся на этом шаге
+            localStorage.removeItem("petTeacher.pet");
+            localStorage.removeItem("petTeacher.profile");
+            if ($("#aErr")) { $("#aErr").textContent = err.message; $("#wizNext").disabled = false; }
+            return;
+          }                           // аккаунт создан, но прогресс не успел уйти — отправится сам через 10 секунд
+        }
+        finish(p);
+      };
+    } else {
+      $("#wizNext").onclick = () => {
+        if (wiz.step === 2 && !s.goals.length) return;
+        if (last) return finish(create());
+        wiz.step += 1;
+        wizardPage();
+      };
+    }
+  }
+
   function choosePage() {
+    if (!pet && wiz.step > 1) { if (pick.name.trim()) { wizardPage(); return; } wiz.step = 1; }
     if (pet && !pick.name) pick = { animal: pet.animal, name: "" };
     view.innerHTML = `
       <section class="page-head reveal land-hero" style="min-height:300px">
@@ -2801,7 +2903,7 @@
         <div class="card land-f"><span class="land-ic">IE</span><h3>Тренировка к экзаменам IELTS® и SAT®</h3>
           <p>IELTS®: Listening с двумя акцентами, Reading, Speaking и Writing с проверкой ИИ. SAT®: Reading and Writing, Math и пробник с примерным баллом.</p></div>
         <div class="card land-f"><span class="land-ic">🔥</span><h3>План на день</h3>
-          <p>Три коротких задания каждый день и серия дней подряд — чтобы учёба стала привычкой.</p></div>
+          <p>Короткие задания под твои цели каждый день и серия дней подряд — чтобы учёба стала привычкой.</p></div>
         <div class="card land-f"><span class="land-ic">♥</span><h3>Питомец растёт</h3>
           <p>Верные ответы кормят его и дают опыт и монеты. Забудешь про учёбу — загрустит.</p></div>
       </section>`}
@@ -2820,7 +2922,7 @@
       <div class="step"><span class="step-n">02</span><h3>Как зовут?</h3></div>
       <form class="name-row" id="nameForm">
         <input class="input" id="petName" maxlength="20" placeholder="Например: Зефирка" value="${esc(pick.name)}" required>
-        <button class="btn btn-sun" style="padding:16px 30px">Завести питомца <span class="arr">${I.arrow}</span></button>
+        <button class="btn btn-sun" style="padding:16px 30px">${pet ? "Завести питомца" : "Дальше"} <span class="arr">${I.arrow}</span></button>
         ${pet ? `<a class="btn btn-ghost" href="#/">Отмена</a>` : ""}
       </form>
       ${!pet && !Api.auth() ? `<p class="muted" style="margin-top:16px">Уже есть аккаунт? <a href="#/account" style="color:var(--violet);font-weight:600">Войти</a> — питомец загрузится с сервера.</p>` : ""}`;
@@ -2845,7 +2947,8 @@
       e.preventDefault();
       const name = $("#petName").value.trim();
       if (!name) return;
-      if (pet && !confirm(`Текущий питомец ${pet.name} будет заменён. Продолжить?`)) return;
+      if (!pet) { pick.name = name; wiz.step = 2; wizardPage(); return; }     // новичок: дальше анкета и регистрация
+      if (!confirm(`Текущий питомец ${pet.name} будет заменён. Продолжить?`)) return;
       pet = Game.newPet(name, pick.animal);
       Game.savePet(pet);
       learn = { topic: pet.topic, level: pet.level };
@@ -3084,6 +3187,7 @@
         <h3>С аккаунтом</h3>
         <ul>
           <li><b>Логин и пароль.</b> Пароль хранится не сам, а в виде зашифрованного отпечатка (PBKDF2), узнать его по базе нельзя.</li>
+          <li><b>Ответы анкеты</b>: цели, любимые предметы, что хочешь изучать и сколько времени в день. По ним составляется план, их видит и ИИ-учитель.</li>
           <li><b>Прогресс сайта</b> — чтобы он был одинаковым на телефоне и компьютере.</li>
           <li><b>Счётчики</b>: сколько вопросов задано ИИ за день и в какие дни ты заходил(а). Это нужно для лимитов и календаря.</li>
         </ul>
@@ -3261,23 +3365,87 @@
   function profileLine() {
     const p = Game.loadProfile();
     if (!p || !p.goal) return "Цель ученика пока не указана.";
-    const parts = [`Цель ученика: ${Game.GOALS[p.goal].title}`];
-    if (p.subjects && p.subjects.length) parts.push(`профильные предметы: ${p.subjects.join(", ")}`);
-    if (p.focus && p.focus.sat) parts.push(`в SAT® упор на: ${Game.SAT_FOCUS[p.focus.sat] || "оба раздела"}`);
-    if (p.focus && p.focus.ielts && p.focus.ielts.length) parts.push(`в IELTS® подтянуть: ${p.focus.ielts.join(", ")}`);
-    if (p.focus && p.focus.brain) parts.push(`зачем: ${(BRAIN_FOCUS.find((b) => b[0] === p.focus.brain) || [, ""])[1]}`);
+    const parts = [`Цели ученика: ${p.goals.map((g) => Game.GOALS[g].title).join(", ")}`];
+    if (p.fav.length) parts.push(`любимые предметы: ${p.fav.join(", ")}`);
+    if (p.want.length) parts.push(`хочет изучать: ${p.want.join(", ")}`);
+    if (p.goals.includes("sat") && p.focus && p.focus.sat) parts.push(`в SAT® упор на: ${Game.SAT_FOCUS[p.focus.sat] || "оба раздела"}`);
+    if (p.goals.includes("ielts") && p.focus && p.focus.ielts && p.focus.ielts.length) parts.push(`в IELTS® подтянуть: ${p.focus.ielts.join(", ")}`);
+    if (p.goals.includes("brain") && p.focus && p.focus.brain) parts.push(`зачем: ${(BRAIN_FOCUS.find((b) => b[0] === p.focus.brain) || [, ""])[1]}`);
     parts.push(`время в день: ${Game.PACE[p.pace || "normal"].title}`);
     return parts.join("; ") + ".";
   }
 
+  const newSurvey = (p = {}) => ({ goals: (p.goals || []).slice(), fav: (p.fav || []).slice(), want: (p.want || []).slice(),
+    focus: Object.assign({ sat: "both", ielts: [], brain: "" }, p.focus), pace: p.pace || "normal", fresh: !(p.goals || []).length });
+  const toggle = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : list.concat(x));
+  const surveyStep = (title, hint) => `<div class="section-head setup-h"><h2>${title}</h2>${hint ? `<p>${hint}</p>` : ""}</div>`;
+
+  function surveyFocus(s) {
+    return `${s.goals.length ? surveyStep("На что сделать упор", "") : ""}
+      ${s.goals.includes("sat") ? `<div class="focus-row"><b>SAT®</b><div class="modes light" id="satFocus">
+          ${[["rw", "Reading and Writing"], ["m", "Math"], ["both", "Поровну"]].map(([k, n]) => `<button type="button" data-v="${k}" class="${s.focus.sat === k ? "sel" : ""}">${n}</button>`).join("")}</div></div>` : ""}
+      ${s.goals.includes("ielts") ? `<div class="focus-row"><b>IELTS® — что подтянуть</b><div class="chip-pick" id="ieltsFocus">
+          ${IELTS_SKILLS.map((k) => `<button type="button" class="pill ${s.focus.ielts.includes(k) ? "sel" : ""}" data-v="${k}">${k}</button>`).join("")}</div></div>` : ""}
+      ${s.goals.includes("brain") ? `<div class="focus-row"><b>Зачем учишься</b><div class="chip-pick" id="brainFocus">
+          ${BRAIN_FOCUS.map(([k, n]) => `<button type="button" class="pill ${s.focus.brain === k ? "sel" : ""}" data-v="${k}">${n}</button>`).join("")}</div></div>` : ""}`;
+  }
+  function surveyGoals(s) {
+    return `${surveyStep("К чему готовишься?", "Можно выбрать несколько. От этого зависит план на день.")}
+      <div class="goal-grid">
+        ${Object.entries(Game.GOALS).map(([k, g], i) => `<button type="button" class="card goal ${s.goals.includes(k) ? "sel" : ""}" data-goal="${k}" aria-pressed="${s.goals.includes(k)}" style="--i:${i}">
+          <span class="goal-ic g-${k}">${{ sat: "SAT", ielts: "IE", brain: "✦" }[k]}</span>
+          <b>${g.title}</b><span class="muted">${g.about}</span></button>`).join("")}
+      </div>
+      <div id="focusBox">${surveyFocus(s)}</div>`;
+  }
+  function surveySubjects(s) {
+    const chips = (id, list) => `<div class="chip-pick" id="${id}">
+        ${Object.keys(Game.TOPICS).map((x) => `<button type="button" class="pill ${list.includes(x) ? "sel" : ""}" data-subj="${esc(x)}" aria-pressed="${list.includes(x)}">${esc(x)}</button>`).join("")}</div>`;
+    return `${surveyStep("Какие предметы любимые?", "Они будут в плане по очереди, каждый день следующий.")}${chips("favPick", s.fav)}
+      ${surveyStep("Что хочется изучать?", "Предметы, которые хочется подтянуть или начать с нуля.")}${chips("wantPick", s.want)}
+      <p class="hint survey-open">Это только для плана на день: все остальные разделы всегда открыты.</p>
+      ${surveyStep("Сколько времени в день", "От этого зависит, сколько заданий будет в плане.")}
+      <div class="modes light" id="pacePick">
+        ${Object.entries(Game.PACE).map(([k, p]) => `<button type="button" data-v="${k}" class="${s.pace === k ? "sel" : ""}">${p.title}</button>`).join("")}
+      </div>`;
+  }
+  /** Нажатия в анкете. onGoals — вызвать, когда изменились цели (включить или выключить кнопку «Дальше»). */
+  function bindSurvey(s, onGoals) {
+    const one = (box, set) => $$(`${box} [data-v]`).forEach((b) => b.onclick = () => { set(b.dataset.v); $$(`${box} [data-v]`).forEach((x) => x.classList.toggle("sel", x === b)); });
+    const many = (box, key, get, set) => $$(`${box} [data-${key}]`).forEach((b) => b.onclick = () => {
+      set(toggle(get(), b.dataset[key]));
+      b.classList.toggle("sel", get().includes(b.dataset[key]));
+      b.setAttribute("aria-pressed", get().includes(b.dataset[key]));
+    });
+    const focus = () => {
+      one("#satFocus", (v) => (s.focus.sat = v));
+      many("#ieltsFocus", "v", () => s.focus.ielts, (l) => (s.focus.ielts = l));
+      one("#brainFocus", (v) => (s.focus.brain = v));
+    };
+    $$(".goal").forEach((b) => b.onclick = () => {
+      s.goals = Object.keys(Game.GOALS).filter((g) => toggle(s.goals, b.dataset.goal).includes(g));
+      b.classList.toggle("sel", s.goals.includes(b.dataset.goal));
+      b.setAttribute("aria-pressed", s.goals.includes(b.dataset.goal));
+      $("#focusBox").innerHTML = surveyFocus(s);
+      focus();
+      if (onGoals) onGoals();
+    });
+    focus();
+    many("#favPick", "subj", () => s.fav, (l) => (s.fav = l));
+    many("#wantPick", "subj", () => s.want, (l) => (s.want = l));
+    one("#pacePick", (v) => (s.pace = v));
+  }
+  /** Сохранить анкету и открыть учёбу на нужном предмете. */
+  function saveSurvey(s) {
+    Game.saveProfile({ goals: s.goals, fav: s.fav, want: s.want, focus: s.focus, pace: s.pace, at: Date.now() });
+    const topic = s.goals.includes("sat") || s.goals.includes("ielts") ? "Английский" : s.fav[0] || s.want[0];
+    if (topic && Game.TOPICS[topic]) learn = { topic, level: Game.TOPICS[topic][0] };
+    if (s.goals.includes("sat")) sat.tab = s.focus.sat === "m" ? "m" : "rw";
+  }
+
   function setupPage() {
-    if (!setup) {
-      const p = Game.loadProfile() || {};
-      setup = { goal: p.goal || "", subjects: (p.subjects || []).slice(), focus: Object.assign({ sat: "both", ielts: [], brain: "" }, p.focus), pace: p.pace || "normal", fresh: !p.goal };
-    }
+    if (!setup) setup = newSurvey(Game.loadProfile() || {});
     const s = setup;
-    const showSat = s.goal === "sat" || s.goal === "all", showIelts = s.goal === "ielts" || s.goal === "all", showBrain = s.goal === "brain";
-    const step = (n, title, hint) => `<div class="section-head reveal setup-h"><h2><span class="step-n">0${n}</span> ${title}</h2>${hint ? `<p>${hint}</p>` : ""}</div>`;
     view.innerHTML = `
       <section class="page-head reveal">
         <div>
@@ -3287,57 +3455,19 @@
         </div>
         ${petBox("read")}
       </section>
-
-      ${step(1, "Цель", "")}
-      <div class="goal-grid reveal">
-        ${Object.entries(Game.GOALS).map(([k, g], i) => `<button type="button" class="card goal ${s.goal === k ? "sel" : ""}" data-goal="${k}" style="--i:${i}">
-          <span class="goal-ic g-${k}">${{ sat: "SAT", ielts: "IE", brain: "✦", all: "∞" }[k]}</span>
-          <b>${g.title}</b><span class="muted">${g.about}</span></button>`).join("")}
-      </div>
-
-      ${step(2, "Профильные предметы", "Можно выбрать несколько — план будет давать вопросы по ним.")}
-      <div class="chip-pick reveal" id="subjPick">
-        ${Object.keys(Game.TOPICS).map((t) => `<button type="button" class="pill ${s.subjects.includes(t) ? "sel" : ""}" data-subj="${esc(t)}">${esc(t)}</button>`).join("")}
-      </div>
-
-      ${s.goal ? step(3, "На что сделать упор", "") : ""}
-      ${showSat ? `<div class="focus-row reveal"><b>SAT®</b><div class="modes light" id="satFocus">
-          ${[["rw", "Reading and Writing"], ["m", "Math"], ["both", "Поровну"]].map(([k, n]) => `<button type="button" data-v="${k}" class="${s.focus.sat === k ? "sel" : ""}">${n}</button>`).join("")}</div></div>` : ""}
-      ${showIelts ? `<div class="focus-row reveal"><b>IELTS® — что подтянуть</b><div class="chip-pick" id="ieltsFocus">
-          ${IELTS_SKILLS.map((k) => `<button type="button" class="pill ${s.focus.ielts.includes(k) ? "sel" : ""}" data-v="${k}">${k}</button>`).join("")}</div></div>` : ""}
-      ${showBrain ? `<div class="focus-row reveal"><b>Зачем учишься</b><div class="chip-pick" id="brainFocus">
-          ${BRAIN_FOCUS.map(([k, n]) => `<button type="button" class="pill ${s.focus.brain === k ? "sel" : ""}" data-v="${k}">${n}</button>`).join("")}</div></div>` : ""}
-
-      ${step(s.goal ? 4 : 3, "Сколько времени в день", "От этого зависит, сколько заданий будет в плане.")}
-      <div class="modes light reveal" id="pacePick">
-        ${Object.entries(Game.PACE).map(([k, p]) => `<button type="button" data-v="${k}" class="${s.pace === k ? "sel" : ""}">${p.title}</button>`).join("")}
-      </div>
-
-      <div class="setup-go reveal">
-        <button class="btn btn-sun" id="setupSave" ${s.goal ? "" : "disabled"}>${s.fresh ? "Составить план" : "Сохранить"} <span class="arr">${I.arrow}</span></button>
+      ${surveyGoals(s)}
+      ${surveySubjects(s)}
+      <div class="setup-go">
+        <button class="btn btn-sun" id="setupSave">${s.fresh ? "Составить план" : "Сохранить"} <span class="arr">${I.arrow}</span></button>
         ${s.fresh ? `<button class="btn btn-ghost" id="setupSkip">Пропустить</button>` : ""}
-        <span class="muted" id="setupHint">${s.goal ? "" : "Выбери цель, чтобы продолжить."}</span>
+        <span class="muted" id="setupHint">Выбери цель, чтобы продолжить.</span>
       </div>`;
-
-    $$(".goal").forEach((b) => b.onclick = () => { s.goal = b.dataset.goal; setupPage(); });
-    $$("#subjPick .pill").forEach((b) => b.onclick = () => {
-      const t = b.dataset.subj;
-      s.subjects = s.subjects.includes(t) ? s.subjects.filter((x) => x !== t) : s.subjects.concat(t);
-      b.classList.toggle("sel");
-    });
-    $$("#satFocus button").forEach((b) => b.onclick = () => { s.focus.sat = b.dataset.v; $$("#satFocus button").forEach((x) => x.classList.toggle("sel", x === b)); });
-    $$("#ieltsFocus .pill").forEach((b) => b.onclick = () => {
-      const v = b.dataset.v;
-      s.focus.ielts = s.focus.ielts.includes(v) ? s.focus.ielts.filter((x) => x !== v) : s.focus.ielts.concat(v);
-      b.classList.toggle("sel");
-    });
-    $$("#brainFocus .pill").forEach((b) => b.onclick = () => { s.focus.brain = b.dataset.v; $$("#brainFocus .pill").forEach((x) => x.classList.toggle("sel", x === b)); });
-    $$("#pacePick button").forEach((b) => b.onclick = () => { s.pace = b.dataset.v; $$("#pacePick button").forEach((x) => x.classList.toggle("sel", x === b)); });
+    const check = () => { $("#setupSave").disabled = !s.goals.length; $("#setupHint").hidden = !!s.goals.length; };
+    bindSurvey(s, check);
+    check();
     $("#setupSave").onclick = () => {
-      if (!s.goal) return;
-      Game.saveProfile({ goal: s.goal, subjects: s.subjects, focus: s.focus, pace: s.pace, at: Date.now() });
-      if (s.subjects[0] && Game.TOPICS[s.subjects[0]]) learn = { topic: s.subjects[0], level: Game.TOPICS[s.subjects[0]][0] };
-      if (s.goal === "sat") sat.tab = s.focus.sat === "m" ? "m" : "rw";
+      if (!s.goals.length) return;
+      saveSurvey(s);
       const fresh = s.fresh;
       setup = null;
       go("#/");

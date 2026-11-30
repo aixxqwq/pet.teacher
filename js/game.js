@@ -279,6 +279,7 @@ const Game = (() => {
   }
   function saveDayStats(s, date = today()) {
     const all = allStats();
+    if (date === today() && planSome(s)) s.ok = 1;      // день засчитан: запоминаем, план завтра будет уже другим
     all[date] = s;
     writeJSON(KEY_STATS, all);
   }
@@ -295,63 +296,77 @@ const Game = (() => {
   // ---------- план на день и серия дней ----------
   // День засчитывается в серию, если выполнен хотя бы один пункт плана. Весь план — бонус.
   // ---------- профиль ученика: к чему готовится (заполняется в опросе после создания питомца) ----------
-  // {goal: "sat" | "ielts" | "brain" | "all", subjects: [темы], focus: {sat: "rw"|"m"|"both", ielts: [навыки], brain: "..."}, pace: "light"|"normal"|"intense"}
+  // {goals: ["sat", "ielts", "brain"], fav: [любимые предметы], want: [хочу изучать], subjects: [fav и want вместе], focus: {sat: "rw"|"m"|"both", ielts: [навыки], brain: "..."}, pace: "light"|"normal"|"intense"}
   const KEY_PROFILE = "petTeacher.profile";
   const GOALS = {
     sat: { title: "SAT®", about: "Reading and Writing и Math" },
     ielts: { title: "IELTS®", about: "Listening, Reading, Writing, Speaking" },
-    brain: { title: "Прокачать мозг", about: "Школьные предметы и общие знания" },
-    all: { title: "Всё сразу", about: "SAT®, IELTS® и предметы" },
+    brain: { title: "Брейншторм", about: "Школьные предметы и общие знания" },
   };
   const PACE = { light: { title: "10 минут", k: 0.5 }, normal: { title: "20 минут", k: 1 }, intense: { title: "40 минут", k: 2 } };
   const SAT_FOCUS = { rw: "Reading and Writing", m: "Math", both: "" };
-  const loadProfile = () => readJSON(KEY_PROFILE, null);
-  const saveProfile = (p) => writeJSON(KEY_PROFILE, p);
-  /** Сколько ответов сегодня по профильным предметам (если предметы не выбраны — любые ответы). */
-  function subjectAnswers(d, subjects) {
-    if (!subjects || !subjects.length) return d.answers || 0;
-    return subjects.reduce((n, t) => n + (d["tp_" + t] || 0), 0);
+  /** Профиль. Старый вид (одна цель, «всё сразу», общий список предметов) переводим в новый. */
+  function loadProfile() {
+    const p = readJSON(KEY_PROFILE, null);
+    if (!p || typeof p !== "object") return null;
+    const known = (list, dict) => (Array.isArray(list) ? list : []).filter((x, i, a) => Object.prototype.hasOwnProperty.call(dict, x) && a.indexOf(x) === i);
+    const goals = known(p.goals || (p.goal === "all" ? ["sat", "ielts", "brain"] : p.goal ? [p.goal] : []), GOALS);
+    const fav = known(p.fav || p.subjects, TOPICS), want = known(p.want, TOPICS);
+    return Object.assign({}, p, { goals, goal: goals[0] || "", fav, want, subjects: fav.concat(want.filter((x) => !fav.includes(x))) });
   }
+  const saveProfile = (p) => writeJSON(KEY_PROFILE, p);
   const plural3 = (n, a, b, c) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
 
-  /** План на день — свой для каждого ученика: из цели, профильных предметов и темпа. */
-  function buildPlan(p = loadProfile()) {
-    const k = (PACE[p && p.pace] || PACE.normal).k;
-    const n = (base) => Math.max(1, Math.round(base * k));
-    const subj = (p && p.subjects) || [];
-    const subjName = subj.join(", ");
-    const item = {
-      sat: () => { const g = n(5), f = SAT_FOCUS[p.focus && p.focus.sat] || "";
-        return { id: "sat", title: `${g} ${plural3(g, "вопрос", "вопроса", "вопросов")} SAT®${f ? " · " + f : ""}`, goal: g, href: "#/sat", have: (d) => d.sat || 0 }; },
-      ielts: () => { const g = n(1), sk = (p.focus && p.focus.ielts) || [];
-        return { id: "ielts", title: `${g} ${plural3(g, "задание", "задания", "заданий")} IELTS®${sk.length === 1 ? " · " + sk[0] : ""}`, goal: g, href: "#/ielts", have: (d) => d.ielts || 0 }; },
-      subj: (base = 10) => { const g = n(base);
-        const w = plural3(g, "вопрос", "вопроса", "вопросов");
-        return { id: "subj", title: !subj.length ? `Ответить на ${g} ${w}` : subj.length <= 2 ? `${g} ${w}: ${subjName}` : `${g} ${w} по профильным предметам`,
-          goal: g, href: "#/learn", have: (d) => subjectAnswers(d, subj) }; },
-      cards: () => { const g = n(5);
-        return { id: "cards", title: `${g} ${plural3(g, "карточка", "карточки", "карточек")} или ${g * 3} минут фокуса`, goal: g, href: "#/cards", have: (d) => Math.max(d.cards || 0, Math.floor((d.minutes || 0) / 3)) }; },
-      tutor: () => ({ id: "tutor", title: "Задать вопрос ИИ-учителю", goal: 1, href: "#/tutor", have: (d) => d.tutor || 0 }),
-    };
-    if (!p || !p.goal) {        // опрос ещё не пройден — прежний общий план
+  /** Предмет дня: каждый день следующий из списка, чтобы за неделю дошла очередь до каждого. */
+  const ofDay = (list, date) => list[Math.floor(Date.parse(date + "T00:00:00Z") / 864e5) % list.length];
+
+  /** План на день — свой для каждого ученика: из целей, любимых предметов, того, что хочется изучать, и темпа. */
+  function buildPlan(p = loadProfile(), date = today()) {
+    const cards = (g) => ({ id: "cards", title: `${g} ${plural3(g, "карточка", "карточки", "карточек")} или ${g * 3} минут фокуса`, goal: g, href: "#/cards", have: (d) => Math.max(d.cards || 0, Math.floor((d.minutes || 0) / 3)) });
+    if (!p || !p.goals || !p.goals.length) {        // опрос ещё не пройден — общий план
       return [
         { id: "answers", title: "Ответить на 10 вопросов", goal: 10, href: "#/learn", have: (d) => d.answers || 0 },
-        { id: "cards", title: "5 карточек или 15 минут фокуса", goal: 5, href: "#/cards", have: (d) => Math.max(d.cards || 0, Math.floor((d.minutes || 0) / 3)) },
+        cards(5),
         { id: "ielts", title: "1 задание IELTS®", goal: 1, href: "#/ielts", have: (d) => d.ielts || 0 },
       ];
     }
-    if (p.goal === "sat") return [item.sat(), item.subj(), item.cards()];
-    if (p.goal === "ielts") return [item.ielts(), item.subj(), item.cards()];
-    if (p.goal === "brain") return [item.subj(15), item.cards(), item.tutor()];
-    return [item.sat(), item.ielts(), item.subj()];          // всё сразу
+    const k = (PACE[p.pace] || PACE.normal).k;
+    const n = (base) => Math.max(1, Math.round(base * k));
+    const q = (g) => `${g} ${plural3(g, "вопрос", "вопроса", "вопросов")}`;
+    const topic = (id, t, g, tag) => ({ id, topic: t, tag, title: `${q(g)}: ${t}`, goal: g, href: "#/learn", have: (d) => d["tp_" + t] || 0 });
+    const sat = p.goals.includes("sat"), ielts = p.goals.includes("ielts"), exam = sat || ielts;
+    const plan = [];
+    if (sat) {
+      const g = n(5), f = SAT_FOCUS[p.focus && p.focus.sat] || "";
+      plan.push({ id: "sat", title: `${q(g)} SAT®${f ? " · " + f : ""}`, goal: g, href: "#/sat", have: (d) => d.sat || 0 });
+    }
+    if (ielts) {
+      const g = n(1), sk = (p.focus && p.focus.ielts) || [], s = sk.length ? ofDay(sk, date) : "";
+      plan.push({ id: "ielts", title: `${g} ${plural3(g, "задание", "задания", "заданий")} IELTS®${s ? " · " + s : ""}`, goal: g, href: "#/ielts", have: (d) => d.ielts || 0 });
+    }
+    if (exam) plan.push(topic("eng", "Английский", n(5), "Нужен для экзамена"));
+    // английский для экзамена уже в плане — второй раз его не повторяем
+    const fav = p.fav.filter((x) => !(exam && x === "Английский"));
+    const favT = fav.length ? ofDay(fav, date) : "";
+    const want = p.want.filter((x) => x !== favT && !(exam && x === "Английский"));
+    if (favT) plan.push(topic("fav", favT, n(exam ? 5 : 10), "Любимый предмет"));
+    if (want.length) plan.push(topic("want", ofDay(want, date), n(5), "Хочу изучать"));
+    if (!favT && !want.length && p.goals.includes("brain")) plan.push({ id: "answers", title: `Ответить на ${q(n(10))}`, goal: n(10), href: "#/learn", have: (d) => d.answers || 0 });
+    if (plan.length < 3) plan.push(cards(n(5)));
+    if (plan.length < 3) plan.push({ id: "tutor", title: "Задать вопрос ИИ-учителю", goal: 1, href: "#/tutor", have: (d) => d.tutor || 0 });
+    return plan;
   }
   const PLAN_REWARD = { xp: 30, coins: 20 };
   function dailyPlan(date = today()) {
     const d = dayStats(date);
-    return buildPlan().map((p) => ({ ...p, got: Math.min(p.goal, p.have(d)), done: p.have(d) >= p.goal }));
+    return buildPlan(loadProfile(), date).map((p) => ({ ...p, got: Math.min(p.goal, p.have(d)), done: p.have(d) >= p.goal }));
   }
   const planComplete = (d) => !!d && buildPlan().every((p) => p.have(d) >= p.goal);
-  const dayCounts = (d) => !!d && buildPlan().some((p) => p.have(d) >= p.goal);
+  const planSome = (d) => !!d && buildPlan().some((p) => p.have(d) >= p.goal);
+  // дни до нового плана: тогда отметки «засчитан» ещё не было
+  const OLD_DAYS = "2026-12-02";
+  const oldCounts = (d) => (d.answers || 0) >= 5 || (d.sat || 0) >= 3 || (d.ielts || 0) >= 1 || (d.cards || 0) >= 3 || (d.minutes || 0) >= 9;
+  const dayCounts = (d, date) => !!d && (!!d.ok || (date === today() ? planSome(d) : date < OLD_DAYS && oldCounts(d)));
 
   // ---------- SAT: решённые вопросы, пробники, вопросы от ИИ ----------
   const KEY_SAT = "petTeacher.sat";
@@ -391,12 +406,12 @@ const Game = (() => {
   function dayStreak() {
     const all = allStats();
     const d = new Date();
-    if (!dayCounts(all[isoDay(d)])) d.setDate(d.getDate() - 1);
+    if (!dayCounts(all[isoDay(d)], isoDay(d))) d.setDate(d.getDate() - 1);
     let n = 0;
-    while (dayCounts(all[isoDay(d)])) { n++; d.setDate(d.getDate() - 1); }
+    while (dayCounts(all[isoDay(d)], isoDay(d))) { n++; d.setDate(d.getDate() - 1); }
     return n;
   }
-  const todayCounts = () => dayCounts(allStats()[today()]);
+  const todayCounts = () => dayCounts(allStats()[today()], today());
   /** Забрать награду за весь план (один раз в день). */
   // ---------- монеты и магазин ----------
   function addCoins(pet, n) { pet.coins = (pet.coins || 0) + n; savePet(pet); }
