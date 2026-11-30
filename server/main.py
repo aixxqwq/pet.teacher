@@ -39,7 +39,7 @@ def load_env():
 
 
 load_env()
-from . import db, tutor  # noqa: E402  (tutor читает переменные окружения при импорте)
+from . import db, safety, tutor  # noqa: E402  (tutor читает переменные окружения при импорте)
 
 AI_DAILY_LIMIT = int(os.getenv("AI_DAILY_LIMIT", "30"))   # сколько запросов к ИИ в день на одного ученика
 # логины админов через запятую: ADMIN_USERS=aisha
@@ -192,20 +192,34 @@ def check_ai_limit(user):
 
 class ChatIn(BaseModel):
     lang: str = Field(default="ru", max_length=5)
-    messages: list[dict]
-    context: str = ""
-    pet_name: str = "Питомец"
-    species: str = "питомец"
+    messages: list[dict] = Field(min_length=1, max_length=40)
+    context: str = Field(default="", max_length=20000)
+    pet_name: str = Field(default="Питомец", max_length=60)
+    species: str = Field(default="питомец", max_length=30)
 
 
 @app.post("/api/tutor/chat")
 def tutor_chat(body: ChatIn, user=Depends(current_user)):
     tutor.use_lang(body.lang)
+
+    def answer(text, kind="ai"):
+        # sig — подпись сервера: без неё ответ учителя в истории чата не засчитывается
+        return {"reply": text, "kind": kind, "sig": safety.sign(user["id"], text), "ai_left": max(0, AI_DAILY_LIMIT - db.ai_used_today(user["id"]))}
+
+    last = body.messages[-1]
+    text = last.get("content")
+    if last.get("role") != "user" or not isinstance(text, str) or not text.strip():
+        raise HTTPException(400, "Напиши вопрос")
+    # готовые ответы: ИИ не вызываем и лимит не тратим (поддержка доступна и без лимита)
+    if safety.is_crisis(text):
+        return answer(safety.REPLY[tutor.lang()]["crisis"], "crisis")
+    if safety.has_profanity(text):
+        return answer(safety.REPLY[tutor.lang()]["abuse"], "abuse")
     check_ai_limit(user)
     try:
-        reply, tokens = tutor.chat(body.messages, body.context, body.pet_name[:30], body.species[:30])
+        reply, tokens = tutor.chat(safety.clean_history(user["id"], body.messages), body.context, body.pet_name, body.species)
         db.ai_count(user["id"], tokens)    # считаем только успешные ответы
-        return {"reply": reply, "ai_left": max(0, AI_DAILY_LIMIT - db.ai_used_today(user["id"]))}
+        return answer(reply)
     except tutor.TutorError as e:
         raise HTTPException(503, str(e))
 

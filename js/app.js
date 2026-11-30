@@ -2637,12 +2637,13 @@
     try {
       const sp = Pets.SPECIES[pet.animal];
       const r = await Api.req("POST", "/api/tutor/chat", { messages: chat.slice(-16), context: progressContext(), pet_name: pet.name, species: sp.title });
-      chat.push({ role: "assistant", content: r.reply });
+      chat.push({ role: "assistant", content: r.reply, sig: r.sig });
       Game.writeJSON(KEY_CHAT, chat.slice(-40));
-      Game.track({ tutor: 1 });            // пункт плана «Задать вопрос ИИ-учителю»
+      if (r.kind === "ai" || !r.kind) Game.track({ tutor: 1 });   // пункт плана «Задать вопрос ИИ-учителю»
       if ($("#aiLeft")) $("#aiLeft").textContent = `осталось сегодня: ${r.ai_left}`;
-      setPose($("#tutorPet"), "happy", 2500);
-      if ($("#tutorSay")) $("#tutorSay").textContent = "Надеюсь, стало понятнее! Спрашивай ещё.";
+      const calm = r.kind === "crisis" || r.kind === "abuse";     // грубость или тяжёлое сообщение: питомец не радуется
+      setPose($("#tutorPet"), calm ? "idle" : "happy", 2500);
+      if ($("#tutorSay")) $("#tutorSay").textContent = r.kind === "crisis" ? "Я рядом." : calm ? "Давай продолжим спокойно." : "Надеюсь, стало понятнее! Спрашивай ещё.";
     } catch (e) {
       chat.push({ role: "assistant", content: "⚠ " + e.message });
       setPose($("#tutorPet"), "sad", 2500);
