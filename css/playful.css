@@ -232,7 +232,7 @@ textarea.essay, textarea.w-text { min-height: 220px; }
 #focusBox:empty { display: none; }
 .plan-list { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
 .plan-tag { font-size: 12.5px; font-weight: 500; color: var(--muted); margin-top: -4px; }
-#setupHint[hidden] { display: none !important; }
+#setupHint[hidden], #delForm [hidden] { display: none !important; }
 .chip-pick .pill.sel { background: #E8623F; color: #fff; font-weight: 600; }
 :root[data-theme="dark"] .chip-pick .pill.sel { background: #E8623F; color: #fff; }
 .plan-goal .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }

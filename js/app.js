@@ -2471,14 +2471,37 @@
         </div>
         <details class="card danger-zone"><summary>Удалить аккаунт</summary>
           <p class="muted">Аккаунт и весь прогресс на сервере будут стёрты навсегда. Отменить это нельзя.</p>
-          <form class="row" id="delForm"><input class="input" type="password" id="delPass" placeholder="Пароль для подтверждения" autocomplete="current-password" required>
-            <button class="btn btn-danger">Удалить навсегда</button></form>
+          <form class="row" id="delForm"><input type="text" name="username" autocomplete="username" value="${esc(a.username)}" hidden>
+            <input class="input" type="password" id="delPass" placeholder="Пароль для подтверждения" autocomplete="off" required>
+            <button class="btn btn-danger" id="delBtn">Удалить навсегда</button>
+            <button class="btn btn-ghost" type="button" id="delNo" hidden>Отмена</button></form>
+          <p class="auth-err" id="delErr" role="alert"></p>
         </details>`;
+      // подтверждение прямо на странице: окно confirm() некоторые браузеры не показывают
+      let sure = false;
+      const ask = (on) => {
+        sure = on;
+        $("#delBtn").textContent = on ? "Да, удалить" : "Удалить навсегда";
+        $("#delNo").hidden = !on;
+        $("#delErr").textContent = on ? "Точно удалить аккаунт и весь прогресс? Это нельзя отменить." : "";
+      };
+      $("#delNo").onclick = () => ask(false);
+      $("#delPass").oninput = () => { if (sure || $("#delErr").textContent) ask(false); };
       $("#delForm").onsubmit = async (e) => {
         e.preventDefault();
-        if (!confirm("Точно удалить аккаунт и весь прогресс? Это нельзя отменить.")) return;
-        try { await Api.deleteAccount($("#delPass").value); location.hash = "#/"; location.reload(); }
-        catch (err) { toast(esc(err.message), "!"); }
+        if (!sure) { ask(true); return; }
+        $("#delBtn").disabled = true;
+        try {
+          await Api.deleteAccount($("#delPass").value);
+          location.hash = "#/";
+          location.reload();
+        } catch (err) {
+          if (!$("#delErr")) return;
+          if (!Api.auth()) { toast("Сессия закончилась. Войди ещё раз.", "!"); accMode = "login"; accountPage(); return; }
+          ask(false);
+          $("#delBtn").disabled = false;
+          $("#delErr").textContent = err.message;
+        }
       };
       $("#syncNow").onclick = async () => { try { await Api.push(true); toast("Прогресс сохранён на сервере"); accountPage(); } catch (e) { toast(esc(e.message), "!"); } };
       $("#logout").onclick = async () => {

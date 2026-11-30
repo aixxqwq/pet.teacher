@@ -154,7 +154,7 @@ def delete_account(body: DeleteIn, request: Request, user=Depends(current_user))
     full = db.find_user(user["username"])
     if not db.check_password(body.password, full["pass_hash"], full["salt"]):
         note_fail(*keys)
-        raise HTTPException(401, "Неверный пароль")
+        raise HTTPException(403, "Неверный пароль")      # не 401: вход в аккаунт при этом остаётся
     db.delete_user(user["id"])
     return {"ok": True}
 
