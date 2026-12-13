@@ -98,11 +98,10 @@ main.view { min-height: 0; }
 .side, :root[data-theme="dark"] .side, body.side-mini .side { background: #3E2F27; box-shadow: none; border: 0; color: #fff; }
 :root[data-theme="dark"] .side { background: #2B211C; }
 .side-head { min-height: 0; }
-.bb { display: inline-flex; font: 500 20px/1 "Unbounded", "Onest", sans-serif; color: #fff; }
+.bb { display: inline-flex; color: #fff; }
+.bb svg { height: 27px; display: block; }
 .side .logo { color: #fff; }
 .side .logo span.bb, body.side-mini .side .logo span.bb { display: inline-flex; position: static; }
-.bb i { font-style: normal; display: inline-block; }
-.bb i:first-child { transform: scaleX(-1); }
 .side-toggle, :root[data-theme="dark"] .side-toggle, .side-close, :root[data-theme="dark"] .side-close { background: transparent !important; border: 0; color: #D3C2B0; width: 30px; height: 26px; }
 .side-toggle:hover, .side-close:hover { color: #fff; }
 body.side-mini .side-head { gap: 8px; }
