@@ -54,7 +54,7 @@ window.Landing = (() => {
   function html(o) {
     return `<div class="ld" data-noi18n>
       <div class="ld-nav"><nav aria-label="${t("Главное меню", "Басты мәзір")}">
-        <a class="ld-logo" href="#/">Bilim Buddy</a>
+        <a class="ld-logo" href="#/">${document.querySelector(".bb svg").outerHTML}Bilim Buddy</a>
         <button type="button" class="ld-link" data-to="how">${t("Как это работает", "Қалай жұмыс істейді")}</button>
         <button type="button" class="ld-link" data-to="subjects">${t("Предметы", "Пәндер")}</button>
         <button type="button" class="ld-link" data-to="teachers">${t("Учителям", "Мұғалімдерге")}</button>

@@ -249,5 +249,11 @@ body.on-land .site-foot .wrap { width: min(1100px, 100%); }
   .ld-end { border-radius: 28px; padding: 48px 20px; }
   body.on-land .site-foot { padding: 0 16px 40px; }
 }
-@media (max-width: 380px) { .ld-logo { font-size: 15px; } .ld .ld-login, .ld .ld-go { padding: 11px; font-size: 14px; } }
+@media (max-width: 405px) { .ld-logo { font-size: 15px; } .ld .ld-login, .ld .ld-go { padding: 11px; font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .ld * { transition: none !important; animation: none !important; } }
+
+/* логотип-бабочка рядом с названием (сам рисунок берём из меню) */
+.ld-logo { display: inline-flex; align-items: center; gap: 10px; }
+.ld-logo svg { height: 28px; flex: none; color: #B04A26; }
+@media (max-width: 760px) { .ld-logo { gap: 7px; } .ld-logo svg { height: 23px; } }
+@media (max-width: 370px) { .ld-logo { font-size: 0; } .ld-logo svg { height: 28px; } }
