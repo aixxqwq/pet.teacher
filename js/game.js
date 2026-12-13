@@ -79,7 +79,9 @@ const Game = (() => {
   function savePet(pet) { writeJSON(KEY_PET, pet); }
   function loadPet() {
     const pet = readJSON(KEY_PET, null);
-    if (!pet || typeof pet !== "object" || !Pets.SPECIES[pet.animal]) return null;
+    if (!pet || typeof pet !== "object") return null;
+    if (Pets.RETIRED.includes(pet.animal)) Object.assign(pet, { was: pet.animal, animal: "capybara", swap: true });   // попросим выбрать нового, прогресс тот же
+    if (!Pets.SPECIES[pet.animal]) return null;
     return Object.assign(newPet(pet.name || "Питомец", pet.animal), pet);   // новые поля для старых сохранений
   }
   function deleteSave() { localStorage.removeItem(KEY_PET); }
@@ -596,7 +598,7 @@ const Game = (() => {
   }
   function importSave(text) {
     const data = JSON.parse(text);   // если файл сломан — будет ошибка, её ловит app.js
-    if (!data.pet || !Pets.SPECIES[data.pet.animal]) throw new Error("В файле нет питомца");
+    if (!data.pet || !(Pets.SPECIES[data.pet.animal] || Pets.RETIRED.includes(data.pet.animal))) throw new Error("В файле нет питомца");
     writeJSON(KEY_PET, data.pet);
     if (Array.isArray(data.myQuestions)) writeJSON(KEY_MY, data.myQuestions);
     if (data.stats && typeof data.stats === "object") writeJSON(KEY_STATS, data.stats);

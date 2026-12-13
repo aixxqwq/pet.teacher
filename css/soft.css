@@ -129,9 +129,6 @@ body { background: var(--bg); }
 :root[data-theme="dark"] .action-card:nth-child(2) .art { background: #2F2A1E !important; }
 :root[data-theme="dark"] .action-card:nth-child(3) .art { background: #33212A !important; }
 .land-ic { background: var(--tint); color: var(--blue); border-radius: 12px; }
-.land-f:nth-child(4n+2) > .land-ic { color: var(--red); background: #FDEDEE; }
-.land-f:nth-child(4n+3) > .land-ic { color: #C99400; background: #FFF6DE; }
-.land-f:nth-child(4n+4) > .land-ic { color: var(--green); background: #E7F6EE; }
 :root[data-theme="dark"] .land-ic { background: var(--tint) !important; }
 .step-n { background: var(--blue); }
 .opt .l { background: var(--tint); color: var(--blue); }

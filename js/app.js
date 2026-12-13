@@ -3,7 +3,6 @@
   Страницы переключаются по адресу после «#»:  #/  #/learn  #/quiz  #/focus  #/my  #/new
 */
 (() => {
-  Pets.installDefs();
 
   // ---------- иконки (простые линии, цвет берут от текста) ----------
   const ico = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -33,7 +32,7 @@
   if (pet) { Game.applyTimePassed(pet); Game.savePet(pet); }
   let learn = { topic: pet ? pet.topic : "Английский", level: pet ? pet.level : "A1" };
   let quiz = null;
-  let pick = { animal: "sheep", name: "" };
+  let pick = { animal: "capybara", name: "" };
   let cleanup = [];            // что выключить при уходе со страницы
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -42,15 +41,30 @@
   const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c; };
 
   // ---------- питомец на странице ----------
-  function petBox(pose, cls = "", id = "") {
-    return `<div class="pet-box ${cls}" ${id ? `id="${id}"` : ""} data-base="${pose}">${Pets.petSVG(pet ? pet.animal : pick.animal, pose)}</div>`;
+  // Картинки питомцев (img/pets3d). Не для всех поз есть своя: где нет — берём ту, что анфас.
+  const PET3D = {
+    capybara: { front: "capybara", joy: "capybara-joy", side: "capybara-side", desk: "capybara-desk", back: "capybara-back" },
+    hamster: { front: "hamster", side: "hamster-side", back: "hamster-asleep" },
+    panda: { front: "panda", side: "panda-side", back: "panda-asleep" },
+  };
+  const POSE3D = { happy: "joy", proud: "joy", play: "joy", eat: "joy", read: "side", focus: "desk", asleep: "back" };
+  function pic(pose, animal = pet ? pet.animal : pick.animal, wear = Pets.worn(animal)) {
+    const set = PET3D[animal] || PET3D.capybara;
+    return Wear.picture(set[POSE3D[pose]] || set.front, wear);
+  }
+  /** Большой питомец для новых страниц. Картинка стоит «на полу» блока. */
+  function petPic(pose, cls = "", id = "") {
+    const hat = Pets.worn(pet ? pet.animal : pick.animal).hat;
+    if (hat) cls += ` hat hat-${hat}`;
+    return `<div class="pet-box pic ${cls}" ${id ? `id="${id}"` : ""} data-base="${pose}" data-pose="${pose}">${pic(pose)}</div>`;
   }
   /** Сменить позу. Если указан ms — через это время вернуть обычную позу. */
   function setPose(box, pose, ms, animal) {
     if (!box) return;
     clearTimeout(box._t);
     if (box.dataset.pose !== pose) {
-      box.innerHTML = Pets.petSVG(animal || pet.animal, pose);
+      const html = pic(pose, animal || pet.animal);
+      if (box.innerHTML !== html) box.innerHTML = html;
       box.dataset.pose = pose;
       box.classList.remove("swap"); void box.offsetWidth; box.classList.add("swap");
     }
@@ -72,7 +86,7 @@
   function confetti() {
     const box = document.createElement("div");
     box.className = "confetti";
-    const colors = ["#F6C343", "#5A5596", "#F4A7B9", "#BFE3C8", "#8FB3E2"];
+    const colors = ["#B04A26", "#DCC4A9", "#B8956F", "#3E2F27", "#EFE1CF"];
     for (let i = 0; i < 70; i++) {
       const c = document.createElement("i");
       c.style.left = Math.random() * 100 + "%";
@@ -92,12 +106,14 @@
     const dueN = Cards.due().length;   // сколько карточек ждут повторения
     $("#dueBadge").textContent = dueN || "";
     $("#dueBadge").classList.toggle("on", dueN > 0);
-    if ($("#coinBadge")) $("#coinBadge").textContent = pet ? "🪙 " + (pet.coins || 0) : "";
+    if ($("#coinBadge")) $("#coinBadge").textContent = pet ? (pet.coins || 0) : "";
     $("#nav").style.visibility = pet ? "" : "hidden";
     // полоска сверху на телефоне: название раздела и аватарка питомца
     const cur = $(`#nav a[data-route="${route}"]`);
     $("#mtopTitle").textContent = cur ? cur.querySelector(".lbl").textContent : ({ setup: "Цели", account: "Аккаунт", rest: "Отдых", admin: "Админка", privacy: "Конфиденциальность", shop: "Магазин" }[route] || "Bilim Buddy");
-    $("#mtopPet").innerHTML = pet ? Pets.petSVG(pet.animal, "idle", { fx: false }) : "";
+    $("#mtopPet").innerHTML = pet ? pic("idle") : "";
+    $$("#mbar a").forEach((a) => { const on = a.dataset.route === route || (a.dataset.route === "exam" && (route === "sat" || route === "ielts")); a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    $("#mbarExam").href = satOnly() ? "#/sat" : "#/ielts";
     const acc = $("#accChip");
     if (acc) {
       const a = Api.auth();
@@ -118,15 +134,15 @@
     $("#dtopBell").textContent = dueN || "";
     $("#dtop").classList.toggle("nopet", !pet);
     if (pet) {
-      $("#dtopAva").innerHTML = Pets.petSVG(pet.animal, "idle", { fx: false });
+      $("#dtopAva").innerHTML = pic("idle");
       $("#dtopName").textContent = pet.name;
-      $("#dtopSub").textContent = `Уровень ${Game.level(pet)} · 🪙 ${pet.coins || 0}`;
+      $("#dtopSub").textContent = `Уровень ${Game.level(pet)} · ${pet.coins || 0} ${plural(pet.coins || 0, "монета", "монеты", "монет")}`;
     }
     const chip = $("#lvlChip");
     if (!pet) { chip.style.display = "none"; return; }
     chip.style.display = "";
-    chip.innerHTML = `<span class="ava">${Pets.petSVG(pet.animal, "idle", { fx: false })}</span>
-      <span class="ln"><b>${esc(pet.name)}</b> · ур. ${Game.level(pet)}${Game.dayStreak() ? ` · 🔥${Game.dayStreak()}` : ""}</span>
+    chip.innerHTML = `<span class="ava">${pic("idle")}</span>
+      <span class="ln"><b>${esc(pet.name)}</b> · ур. ${Game.level(pet)}</span>
       <span class="mini-xp"><span style="width:${(Game.xpInLevel(pet) / Game.XP_PER_LEVEL) * 100}%"></span></span>`;
   }
 
@@ -163,7 +179,7 @@
 
   // пункт плана с предметом сразу открывает учёбу на этом предмете
   document.addEventListener("click", (e) => {
-    const a = e.target.closest(".plan-item[data-topic]");
+    const a = e.target.closest("a[data-topic]");
     if (!a) return;
     const topic = a.dataset.topic;
     if (!Game.TOPICS[topic] || learn.topic === topic) return;
@@ -175,25 +191,22 @@
   //  Главная: питомец, шкалы, действия
   // ============================================================
   const STATS = [
-    { key: "food", name: "Сытость", icon: I.food, hint: "Растёт за верные ответы" },
-    { key: "fun", name: "Настроение", icon: I.fun, hint: "Перерывы и серии ответов" },
-    { key: "energy", name: "Энергия", icon: I.energy, hint: "Восстанавливается во сне" },
+    { key: "food", name: "Сытость", hint: "Растёт за верные ответы" },
+    { key: "fun", name: "Настроение", hint: "Перерывы и серии ответов" },
+    { key: "energy", name: "Энергия", hint: "Восстанавливается во сне" },
   ];
-  function statCards() {
-    return STATS.map((s) => {
-      const v = pet[s.key];
-      const segs = Array.from({ length: 10 }, (_, k) => `<i class="${k < v ? "on" : ""}" style="--k:${k}"></i>`).join("");
-      return `<div class="card">
-        <div class="stat-top"><span class="stat-ico">${s.icon}</span>${v <= 3 ? '<span class="chip bad">низко</span>' : v >= 8 ? '<span class="chip good">отлично</span>' : ""}</div>
-        <div class="stat-val">${v}<small> / 10</small></div>
-        <div class="stat-name">${s.name}</div>
-        <div class="stat-hint">${s.hint}</div>
-        <div class="segs ${v <= 3 ? "low" : ""}">${segs}</div>
-      </div>`;
-    }).join("");
-  }
-  function daysTogether() {
-    return Math.max(1, Math.floor((Date.now() - new Date(pet.born).getTime()) / 86400000) + 1);
+  const ARROW = '<span class="go-dot" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M9 7h8v8"/></svg></span>';
+  const FLAME = '<svg class="flame" viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M12 1.500c.8 4.500 7 7 7 13a7 7 0 0 1-14 0c0-3 1.500-5 3-6.500 0 2.200 1 3.500 2.200 3.500C11.500 8 10.500 5 12 1.500z"/></svg>';
+  const TICK = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+  /** Заголовок новой страницы. */
+  const pageTop = (title, sub) => `<header class="ptop reveal"><h1 style="--i:0">${title}</h1><p style="--i:1">${sub}</p></header>`;
+  const bar = (pct) => `<span class="bar"><i style="width:${Math.max(0, Math.min(100, pct))}%"></i></span>`;
+
+  /** Полоска под питомцем: план и самочувствие. */
+  function petStrip() {
+    const plan = Game.dailyPlan(), n = plan.filter((p) => p.done).length;
+    return `<div title="Пункты плана на сегодня"><b class="num">${n}/${plan.length}</b><span>План</span>${bar((n / plan.length) * 100)}</div>` +
+      STATS.map((s) => `<div class="${pet[s.key] <= 3 ? "low" : ""}" title="${s.hint}"><b class="num">${pet[s.key] * 10}%</b><span>${s.name}</span>${bar(pet[s.key] * 10)}</div>`).join("");
   }
   function weekAccuracy() {
     const all = Game.allStats(), d = new Date();
@@ -201,41 +214,29 @@
     for (let i = 0; i < 7; i++) { const x = all[Game.isoDay(d)]; if (x) { a += x.answers || 0; c += x.correct || 0; } d.setDate(d.getDate() - 1); }
     return a ? Math.round((c / a) * 100) : 0;
   }
-  const ICO = {
-    answers: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="m8 12.5 2.5 2.5L16 9.5"/></svg>',
-    acc: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>',
-    cal: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
-    lvl: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="16" height="16" rx="3"/><path d="m7 15 3-3 2 2 4-5"/></svg>',
-  };
-  function numbers() {
-    const acc = weekAccuracy(), st = Game.dayStreak(), lv = Game.level(pet);
-    const card = (cls, ico, name, val, count) => `<div class="card stat4"><span class="ico ${cls}">${ico}</span><p>${name}</p><b${count != null ? ` data-count="${count}"` : ""}>${val}</b></div>`;
-    return card("red", ICO.answers, "Верных ответов", pet.correct, pet.correct) +
-      card("blue", ICO.acc, "Точность за неделю", acc + "%") +
-      card("yellow", ICO.cal, "Серия дней подряд", `${st} ${plural(st, "день", "дня", "дней")}`) +
-      card("green", ICO.lvl, "Уровень питомца", lv, lv);
+  /** Линия «верные ответы за 7 дней». Числа настоящие, из статистики; пока ответов нет — приглашение вместо пустой линии. */
+  function weekChart() {
+    const all = Game.allStats(), d = new Date(), days = [];
+    d.setDate(d.getDate() - 6);
+    for (let i = 0; i < 7; i++) { days.push({ n: (all[Game.isoDay(d)] || {}).correct || 0, w: WD[(d.getDay() + 6) % 7] }); d.setDate(d.getDate() + 1); }
+    const sum = days.reduce((s, x) => s + x.n, 0);
+    if (!sum) return `<div class="wk-empty"><p>За неделю ответов пока нет. Ответь на первый вопрос, и здесь появится линия.</p><a class="btn btn-soft btn-sm" href="#/learn">К урокам</a></div>`;
+    const max = Math.max(...days.map((x) => x.n)), X = (i) => 24 + i * 68, Y = (n) => 92 - (n / max) * 62;
+    let p = `M${X(0)} ${Y(days[0].n).toFixed(1)}`;
+    for (let i = 1; i < 7; i++) p += `C${X(i) - 34} ${Y(days[i - 1].n).toFixed(1)} ${X(i) - 34} ${Y(days[i].n).toFixed(1)} ${X(i)} ${Y(days[i].n).toFixed(1)}`;
+    return `<svg class="wk" viewBox="0 0 456 128" role="img" aria-label="Верные ответы за 7 дней">
+      <path class="g" d="M24 92H432M24 61H432M24 30H432"/><path class="l" d="${p}"/>
+      ${days.map((x, i) => `<g class="pt ${i === 6 ? "now" : ""}"><rect x="${X(i) - 33}" y="0" width="66" height="128"/><circle cx="${X(i)}" cy="${Y(x.n).toFixed(1)}" r="${i === 6 ? 6.5 : 4.5}"/>
+        <text class="v" x="${X(i)}" y="${(Y(x.n) - 13).toFixed(1)}">${x.n}</text><text class="d" x="${X(i)}" y="122">${x.w}</text></g>`).join("")}</svg>`;
   }
-  /** Готовится к SAT, но не к IELTS: на главной показываем SAT. */
+  /** Готовится к SAT, но не к IELTS: на телефоне кнопка «Экзамены» ведёт на SAT. */
   const satOnly = () => { const p = Game.loadProfile(); return !!p && p.goals.includes("sat") && !p.goals.includes("ielts"); };
-  /** Короткие напоминания справа от приветствия (как в макете). */
-  function reminders() {
-    const items = [];
-    const st = Game.dayStreak(), due = Cards.due().length;
-    items.push(st ? ["y", "🔥", `Серия ${st} ${plural(st, "день", "дня", "дней")}! Сделай хотя бы один пункт плана сегодня.`, "plan"]
-      : ["y", "🔥", "Начни серию: выполни сегодня один пункт плана.", "plan"]);
-    items.push(due ? ["r", String(due), `${due} ${plural(due, "карточка ждёт", "карточки ждут", "карточек ждут")} повторения`, "#/cards"]
-      : ["r", "✓", "Все карточки повторены. Добавь новые слова.", "#/cards"]);
-    const low = STATS.find((x) => pet[x.key] <= 3);
-    items.push(low ? ["b", "!", `${low.name} питомца на низком уровне<br><small>${low.hint}</small>`, low.key === "energy" ? "#/" : "#/learn"]
-      : satOnly() ? ["b", "✎", "Пробник SAT®<br><small>Узнай свой примерный балл</small>", "#/sat"]
-      : ["b", "♪", "Listening с двумя акцентами<br><small>Попробуй британский и американский</small>", "#/ielts"]);
-    return items.map(([c, ic, t, href]) => `<a class="card note" href="${href === "plan" ? "#/" : href}"${href === "plan" ? ' data-plan="1"' : ""}><span class="sq ${c}">${ic}</span><p>${t}</p><span class="arr">›</span></a>`).join("");
-  }
 
-  // ---------- календарь активности ----------
-  const MONTHS = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+  // ---------- календарь занятий ----------
   const MONTHS_GEN = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
-  const WEEKS = 26;   // полгода
+  const MONTHS_NOM = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];
+  const WD = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"];
+  const WEEKDAYS = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
 
   function dayText(iso, d) {
     const [, m, dd] = iso.split("-").map(Number);
@@ -243,87 +244,42 @@
     if (!Game.activityLevel(d)) return `<b>${head}</b><span>Занятий не было</span>`;
     const parts = [];
     if (d.answers) parts.push(`${d.answers} ${plural(d.answers, "ответ", "ответа", "ответов")} (${d.correct || 0} верных)`);
+    if (d.sat) parts.push(`${d.sat} SAT®`);
+    if (d.ielts) parts.push(`${d.ielts} IELTS®`);
     if (d.minutes) parts.push(`${d.minutes} мин фокуса`);
     if (d.cards) parts.push(`${d.cards} ${plural(d.cards, "карточка", "карточки", "карточек")}`);
-    if (d.ielts) parts.push(`${d.ielts} IELTS`);
     if (d.xp) parts.push(`+${d.xp} XP`);
     return `<b>${head}</b><span>${parts.join(" · ")}</span>`;
   }
-
-  /** Сколько дней подряд ты занималась (если сегодня ещё не занималась, серия не сгорает до полуночи). */
-  function activeStreak(stats) {
-    const d = new Date();
-    if (!Game.activityLevel(stats[Game.isoDay(d)])) d.setDate(d.getDate() - 1);
-    let n = 0;
-    while (Game.activityLevel(stats[Game.isoDay(d)])) { n++; d.setDate(d.getDate() - 1); }
-    return n;
-  }
-
-  function activityCalendar() {
-    const stats = Game.allStats();
-    const now = new Date();
-    const todayIso = Game.isoDay(now);
-    // начинаем с понедельника недели, которая была WEEKS-1 недель назад
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - (WEEKS - 1) * 7);
-    let cells = "", months = "", active = 0, lastMonth = -1;
-    for (let w = 0; w < WEEKS; w++) {
-      const monday = new Date(start); monday.setDate(start.getDate() + w * 7);
-      // подпись месяца — над неделей, в которой он начинается
-      let label = w === 0 ? monday.getMonth() : -1;
-      for (let i = 0; i < 7; i++) {
-        const x = new Date(monday); x.setDate(monday.getDate() + i);
-        if (x.getDate() === 1) label = x.getMonth();
-      }
-      months += `<span>${label >= 0 && label !== lastMonth ? MONTHS[label] : ""}</span>`;
-      if (label >= 0) lastMonth = label;
-      for (let i = 0; i < 7; i++) {
-        const day = new Date(monday); day.setDate(monday.getDate() + i);
-        const iso = Game.isoDay(day);
-        if (iso > todayIso) { cells += `<i class="future"></i>`; continue; }
-        const lvl = Game.activityLevel(stats[iso]);
-        if (lvl) active++;
-        cells += `<i class="l${lvl}${iso === todayIso ? " today" : ""}" data-day="${iso}"></i>`;
-      }
+  let calShift = 0;   // 0 — этот месяц, -1 — прошлый и так далее
+  function monthCalendar() {
+    const stats = Game.allStats(), now = new Date(), todayIso = Game.isoDay(now);
+    const first = new Date(now.getFullYear(), now.getMonth() + calShift, 1);
+    const total = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), gap = (first.getDay() + 6) % 7;
+    let cells = WD.map((w) => `<span class="wd">${w}</span>`).join("") + "<span></span>".repeat(gap), active = 0;
+    for (let n = 1; n <= total; n++) {
+      const iso = Game.isoDay(new Date(first.getFullYear(), first.getMonth(), n)), on = iso <= todayIso && Game.activityLevel(stats[iso]) > 0;
+      if (on) active++;
+      cells += iso > todayIso ? `<span class="d off">${n}</span>` : `<button type="button" class="d ${on ? "on" : ""} ${iso === todayIso ? "now" : ""}" data-day="${iso}">${n}</button>`;
     }
-    const streak = activeStreak(stats);
-    return `
-      <div class="card white cal-card">
-        <div class="list-head">
-          <h3>Календарь активности</h3>
-          <div class="cal-sum">
-            <span class="chip">🔥 ${streak} ${plural(streak, "день", "дня", "дней")} подряд</span>
-            <span class="chip">${active} ${plural(active, "активный день", "активных дня", "активных дней")} за полгода</span>
-          </div>
-        </div>
-        <div class="cal-scroll" id="calScroll">
-          <div class="cal">
-            <div class="cal-months">${months}</div>
-            <div class="cal-wd"><span>Пн</span><span></span><span>Ср</span><span></span><span>Пт</span><span></span><span>Вс</span></div>
-            <div class="cal-grid" id="calGrid">${cells}</div>
-          </div>
-        </div>
-        <div class="cal-foot">
-          <div class="cal-info" id="calInfo">${dayText(todayIso, stats[todayIso])}</div>
-          <div class="cal-legend">меньше <i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i> больше</div>
-        </div>
-      </div>`;
+    const year = first.getFullYear() === now.getFullYear() ? "" : " " + first.getFullYear();
+    return `<div class="t-head"><h2>Дни занятий</h2><span class="mc-nav"><button type="button" data-mc="-1" aria-label="Прошлый месяц">‹</button><span>${MONTHS_NOM[first.getMonth()]}${year}</span><button type="button" data-mc="1" aria-label="Следующий месяц" ${calShift >= 0 ? "disabled" : ""}>›</button></span></div>
+      <div class="mc" id="calGrid">${cells}</div>
+      <div class="mc-info" id="calInfo">${calShift ? `<b>${active} ${plural(active, "день", "дня", "дней")}</b><span>занятий за месяц</span>` : dayText(todayIso, stats[todayIso])}</div>`;
   }
-
-  /** Нажала или навела на клеточку — внизу видно, что было в этот день. */
+  /** Нажала на день — внизу видно, что было в этот день. Стрелки листают месяцы. */
   function bindCalendar() {
-    const grid = $("#calGrid");
-    if (!grid) return;
-    const sc = $("#calScroll");
-    sc.scrollLeft = sc.scrollWidth;   // на телефоне сразу показываем последние недели
-    const show = (cell) => {
-      if (!cell || !cell.dataset.day) return;
-      $$("#calGrid i.sel").forEach((x) => x.classList.remove("sel"));
-      cell.classList.add("sel");
-      $("#calInfo").innerHTML = dayText(cell.dataset.day, Game.allStats()[cell.dataset.day]);
+    const box = $("#calendar");
+    if (!box) return;
+    box.onclick = (e) => {
+      const nav = e.target.closest("[data-mc]"), cell = e.target.closest("[data-day]");
+      if (nav) { calShift = Math.min(0, calShift + +nav.dataset.mc); box.innerHTML = monthCalendar(); }
+      if (cell) {
+        $$(".sel", box).forEach((x) => x.classList.remove("sel"));
+        cell.classList.add("sel");
+        $("#calInfo").innerHTML = dayText(cell.dataset.day, Game.allStats()[cell.dataset.day]);
+      }
     };
-    grid.addEventListener("click", (e) => show(e.target.closest("i")));
-    grid.addEventListener("mouseover", (e) => show(e.target.closest("i")));
   }
 
   // ---------- план на день ----------
@@ -339,19 +295,14 @@
       : doneN ? "Серия на сегодня засчитана. Выполни весь план — получишь награду." : `Выполни весь план и получи +${Game.PLAN_REWARD.xp} XP и ${Game.PLAN_REWARD.coins} монет.`;
     const prof = Game.loadProfile();
     const goalLine = prof && prof.goal
-      ? `<div class="plan-goal"><span class="chip">Цель: ${esc(prof.goals.map((g) => Game.GOALS[g].title).join(", "))}${prof.subjects && prof.subjects.length ? " · " + esc(prof.subjects.slice(0, 3).join(", ")) + (prof.subjects.length > 3 ? "…" : "") : ""} · ${Game.PACE[prof.pace || "normal"].title} в день</span><a href="#/setup">Изменить</a></div>`
+      ? `<div class="plan-goal"><span>Цель: ${esc(prof.goals.map((g) => Game.GOALS[g].title).join(", "))}${prof.subjects && prof.subjects.length ? " · " + esc(prof.subjects.slice(0, 3).join(", ")) + (prof.subjects.length > 3 ? "…" : "") : ""} · ${Game.PACE[prof.pace || "normal"].title} в день</span><a href="#/setup">Изменить</a></div>`
       : `<a class="plan-ask" href="#/setup"><b>К чему готовишься?</b><span>Экзамены SAT® и IELTS® или школьные предметы — ответь на пару вопросов, и план подстроится под тебя</span><i>${I.arrow}</i></a>`;
-    return `<div class="card plan ${all ? "all" : ""}">
-      <div class="plan-head">
-        <div><h2>План на сегодня</h2><p class="muted">${note}</p>${goalLine}</div>
-        <div class="streak ${streak ? "on" : ""} ${risk ? "risk" : ""}" title="Дней подряд, когда ты выполнял(а) хотя бы один пункт плана">
-          <span class="fire">🔥</span><b>${streak}</b><span>${plural(streak, "день", "дня", "дней")} подряд</span></div>
-      </div>
-      <div class="plan-list">${plan.map((p) => `<a class="plan-item ${p.done ? "done" : ""}" href="${p.href}" data-id="${p.id}"${p.topic ? ` data-topic="${esc(p.topic)}"` : ""}>
-        <span class="plan-check">${p.done ? "✓" : ""}</span>
-        <span class="plan-t"><span>${p.title}</span>${p.tag ? `<small class="plan-tag">${p.tag}</small>` : ""}<span class="plan-bar"><i style="width:${(p.got / p.goal) * 100}%"></i></span></span>
-        <span class="plan-n">${p.got}/${p.goal}</span></a>`).join("")}</div>
-    </div>`;
+    return `<div class="t-head"><h2>План на сегодня</h2><span class="soft">${doneN} из ${plan.length}</span></div>
+      <p class="soft plan-note">${note}</p>
+      <div class="rows">${plan.map((p) => `<a class="row-item plan-item ${p.done ? "done" : ""}" href="${p.href}" data-id="${p.id}"${p.topic ? ` data-topic="${esc(p.topic)}"` : ""}>
+        <span class="tick">${p.done ? TICK : ""}</span>
+        <span class="ri-t"><span>${p.title}</span>${p.tag ? `<small>${p.tag}</small>` : ""}</span>
+        <span class="soft ri-n">${p.got}/${p.goal}</span></a>`).join("")}</div>${goalLine}`;
   }
   /** Весь план выполнен — праздник и награда (срабатывает из Game.track). */
   window.addEventListener("plan-complete", () => {
@@ -359,231 +310,159 @@
     const r = Game.claimPlan(pet);
     if (!r) return;
     confetti();
-    toast(`План на день выполнен! +${r.xp} XP и ${r.coins} монет`, "🔥");
+    toast(`План на день выполнен! +${r.xp} XP и ${r.coins} монет`, "★");
     updateHeader(currentRoute());
     if ($("#planBox")) $("#planBox").innerHTML = planCard();
   });
 
-  function home() {
-    const sp = Pets.SPECIES[pet.animal];
-    const xpPct = (Game.xpInLevel(pet) / Game.XP_PER_LEVEL) * 100;
-    const user = Api.auth() ? Api.auth().username : "";   // имя из аккаунта; у гостя — просто «Привет!»
-    view.innerHTML = `
-      <section class="hero-row reveal">
-        <div class="card hello" style="--i:1">
-          <div class="hello-text">
-            <h2>${user ? `Привет, ${esc(user)}!` : "Привет!"}</h2>
-            <p class="muted">Я ${esc(pet.name)} — ${sp.title.toLowerCase()}, ${Game.stage(pet)}. Чем займёмся сегодня?</p>
-            <div class="bubble in" id="mood">${Game.mood(pet)}</div>
-            <ul class="quick">
-              <li><a href="#/learn"><i class="c-blue">→</i>Продолжить учёбу</a></li>
-              <li><a href="#/cards"><i class="c-yellow">→</i>Повторить карточки</a></li>
-              <li><a href="#/${satOnly() ? "sat" : "ielts"}"><i class="c-red">→</i><u>${satOnly() ? "Тренировка SAT®" : "Тест к IELTS®"}</u></a></li>
-              <li><a href="#/tutor"><i class="c-blue">→</i>Спросить учителя</a></li>
-            </ul>
-            <div class="hello-lvl">Уровень <b id="fcLevel">${Game.level(pet)}</b>
-              <span class="mini-xp"><span id="fcXp" style="width:${xpPct}%"></span></span>
-              <span class="muted" id="fcXpText">${Game.xpInLevel(pet)} / ${Game.XP_PER_LEVEL} XP</span>
-              <span class="muted">· серия ответов <b id="fcStreak">${pet.streak}</b></span></div>
-          </div>
-          <div class="bigpet">${petBox(Game.feeling(pet), "", "heroPet")}</div>
-        </div>
-        <div class="notes" style="--i:2">
-          <div class="notes-h"><b><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg> Напоминания</b></div>
-          ${reminders()}
-        </div>
-      </section>
-      <section class="stats4 reveal" id="numbers">${numbers()}</section>
-
-      <section class="section reveal" id="planBox">${planCard()}</section>
-
-      <section class="section">
-        <div class="section-head reveal">
-          <h2 style="--i:0">Самочувствие</h2>
-          <p style="--i:1">Шкалы меняются, даже когда сайт закрыт: каждые 2 часа питомец немного голодает и скучает.</p>
-        </div>
-        <div class="stats3 reveal" id="statCards">${statCards()}</div>
-      </section>
-
-      <section class="section">
-        <div class="section-head reveal">
-          <h2 style="--i:0">Чем займёмся?</h2>
-          <p style="--i:1">Учёба кормит питомца, перерыв поднимает настроение, а сон возвращает силы.</p>
-        </div>
-        <div class="actions3 reveal">
-          <article class="card action-card">
-            <div class="art">${petBox("read")}</div>
-            <div class="body">
-              <h3>Учёба</h3>
-              <p class="muted">Английский от A1 до C1, Python, математика, общие знания — или свои вопросы.</p>
-              <div class="chips"><span class="chip">+3 сытости</span><span class="chip">+10…30 XP</span></div>
-              <a class="btn" href="#/learn"><span class="lbl-long">К вопросам</span><span class="lbl-short">Учиться</span> <span class="arr">${I.arrow}</span></a>
-            </div>
-          </article>
-          <article class="card action-card">
-            <div class="art">${petBox("play", "", "playPet")}</div>
-            <div class="body">
-              <h3>Перерыв</h3>
-              <p class="muted">Две минуты отдыха: дыхание, разминка или мини-игра. Настроение растёт, но тратится энергия.</p>
-              <div class="chips"><span class="chip">2 минуты</span><span class="chip">+3 настроения</span><span class="chip">−2 энергии</span></div>
-              <button class="btn btn-sun" id="actPlay"><span class="lbl-long">Сделать перерыв</span><span class="lbl-short">Играть</span></button>
-            </div>
-          </article>
-          <article class="card action-card">
-            <div class="art">${petBox("sleep", "", "sleepPet")}</div>
-            <div class="body">
-              <h3>Отдых</h3>
-              <p class="muted">Подушка, колпак и крепкий сон на 5 минут. Пока питомец спит, учёба закрыта.</p>
-              <div class="chips"><span class="chip">5 минут</span><span class="chip">+4 энергии</span></div>
-              <button class="btn" id="actSleep"><span class="lbl-long">Уложить спать</span><span class="lbl-short">Спать</span></button>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section class="section reveal" id="calendar">${activityCalendar()}</section>
-
-      ${Api.auth() ? "" : `<section class="section">
-        <div class="card save-card">
-          <div>
-            <h3>Не потеряй прогресс</h3>
-            <p>Сейчас всё хранится только в этом браузере. Заведи аккаунт — и питомец, серия и карточки
-              сохранятся навсегда и откроются на телефоне и компьютере.</p>
-          </div>
-          <div class="row">
-            <a class="btn btn-sun btn-sm" href="#/account" id="saveReg">Создать аккаунт</a>
-            <a class="btn btn-ghost btn-sm" href="#/new">Новый питомец</a>
-          </div>
-        </div>`}
-      </section>`;
-
-    countUp($$("#numbers b"));
-    bindCalendar();
-    $$(".note[data-plan]").forEach((a) => a.onclick = (e) => { e.preventDefault(); $("#planBox").scrollIntoView({ behavior: "smooth", block: "center" }); });
-
-    const refresh = () => {
-      $("#statCards").innerHTML = statCards();
-      $("#numbers").innerHTML = numbers();
-      $("#fcStreak").textContent = pet.streak;
-      $("#fcLevel").textContent = Game.level(pet);
-      $("#fcXp").style.width = (Game.xpInLevel(pet) / Game.XP_PER_LEVEL) * 100 + "%";
-      $("#fcXpText").textContent = `${Game.xpInLevel(pet)} / ${Game.XP_PER_LEVEL} XP`;
-      $("#heroPet").dataset.base = Game.feeling(pet);
-      updateHeader("home");
-    };
-    const say = (text) => {
-      const m = $("#mood");
-      m.textContent = text;
-      m.classList.remove("in"); void m.offsetWidth; m.classList.add("in");
-    };
-
-    $("#actPlay").onclick = () => {
-      if (Game.restState(pet)) { go("#/rest"); return; }
-      const r = Game.play(pet);
-      if (!r.ok) { setPose($("#heroPet"), "sad", 2500); bump($("#heroPet"), "shake"); say(r.text); toast(r.text, "!"); return; }
-      toast(r.text, "♪");
-      go("#/rest");
-    };
-    $("#actSleep").onclick = () => {
-      if (Game.restState(pet)) { go("#/rest"); return; }
-      const r = Game.sleep(pet);
-      if (!r.ok) { say(r.text); toast(r.text, "!"); return; }
-      toast(r.text, "☾");
-      go("#/rest");
-    };
-    const rs = Game.restState(pet);
-    if (rs) {
-      const sl = rs.kind === "sleep";
-      $("#mood").textContent = sl ? "Zzz… (питомец спит, учёба закрыта)" : "У меня перерыв! Скоро вернусь к учёбе.";
-      const btn = $(sl ? "#actSleep" : "#actPlay");
-      btn.innerHTML = sl ? "Сон идёт · открыть" : "Перерыв идёт · открыть";
-      $$('a[href="#/learn"]', view).forEach((a) => { a.classList.add("locked"); a.title = sl ? "Питомец спит" : "Идёт перерыв"; });
-    }
-    $("#heroPet").onclick = () => {
-      setPose($("#heroPet"), "happy", 2200);
-      bump($("#heroPet"), "jump");
-      say(Game.mood(pet));
-    };
-
-    if ($("#saveReg")) $("#saveReg").onclick = (e) => { e.preventDefault(); accMode = "register"; go("#/account"); };
+  /** Четыре предмета на главной: сначала выбранные в целях, потом тот, который учили последним. */
+  function homeTopics() {
+    const prof = Game.loadProfile(), questions = Game.loadQuestions();
+    const list = [...new Set([pet.topic, ...((prof && prof.subjects) || []), ...Object.keys(Game.TOPICS)])].filter((t) => Game.TOPICS[t]).slice(0, 4);
+    return list.map((t) => {
+      const pr = Game.sectionProgress(pet, t, Game.ALL, questions), pct = pr.total ? Math.round((pr.solved / pr.total) * 100) : 0;
+      return `<a class="t white s3 topic-tile" href="#/learn" data-topic="${esc(t)}"><b>${esc(t)}</b><span class="soft">${esc(Game.TOPIC_META[t].about)}</span>${bar(pct)}<span class="soft">${pct}% пройдено</span></a>`;
+    }).join("");
   }
 
-  function countUp(els) {
-    els.forEach((el) => {
-      const to = +el.dataset.count;
-      if (!to) return;
-      const t0 = performance.now(), dur = 900;
-      const step = (t) => {
-        const k = Math.min(1, (t - t0) / dur);
-        el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
-        if (k < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
+  /** Погладить питомца: за курсором летят сердечки, после нескольких движений питомец радуется. */
+  function bindStroke(zone, layer, onJoy) {
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let last = null, n = 0;
+    zone.addEventListener("pointerleave", () => { last = null; });
+    zone.addEventListener("pointermove", (e) => {
+      const r = layer.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      if (last && Math.hypot(x - last[0], y - last[1]) < 34) return;
+      const first = !last; last = [x, y];
+      if (first) return;
+      if (++n % 8 === 0) onJoy();
+      if (calm) return;
+      const s = document.createElement("span"), size = 24 + (n * 7) % 14;
+      s.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="${n % 2 ? "#B04A26" : "#FFF8EC"}"><path d="M12 21C5 15.500 2 12 2 8a5 5 0 0 1 10-1.500A5 5 0 0 1 22 8c0 4-3 7.500-10 13z"/></svg>`;
+      s.style.cssText = `position:absolute;left:${x - size / 2}px;top:${y - size / 2}px`;
+      layer.append(s);
+      s.animate([{ transform: "scale(.4)", opacity: 0 }, { transform: "translateY(-18px) scale(1)", opacity: 1, offset: .3 }, { transform: `translate(${n % 2 ? 16 : -16}px,-74px) scale(.9)`, opacity: 0 }], { duration: 1100, easing: "ease-out" }).onfinish = () => s.remove();
     });
+  }
+
+  function home() {
+    calShift = 0;
+    const user = Api.auth() ? Api.auth().username : "";   // имя из аккаунта; у гостя — просто «Привет!»
+    const now = new Date(), plan = Game.dailyPlan(), next = plan.find((p) => !p.done), left = plan.filter((p) => !p.done).length;
+    const rs = Game.restState(pet), asleep = rs && rs.kind === "sleep";
+    const base = asleep ? "asleep" : Game.feeling(pet) === "sleep" ? "idle" : Game.feeling(pet);
+    const title = asleep ? `Тсс, ${esc(pet.name)} спит` : rs ? `${esc(pet.name)} отдыхает`
+      : next ? `${left === plan.length ? "На сегодня" : "Осталось"} ${left} ${plural(left, "дело", "дела", "дел")}` : "План на сегодня выполнен";
+    const cta = rs ? `<a class="btn" href="#/rest">${asleep ? "Открыть сон" : "Открыть перерыв"}</a>`
+      : `<a class="btn plan-go" href="${next ? next.href : "#/learn"}"${next && next.topic ? ` data-topic="${esc(next.topic)}"` : ""}>${next ? (left === plan.length ? "Начать" : "Продолжить") : "Учиться дальше"}</a>`;
+    const due = Cards.due().length, streak = Game.dayStreak(), xp = Game.xpInLevel(pet), acc = weekAccuracy();
+    view.innerHTML = `
+      ${pageTop(user ? `Привет, ${esc(user)}!` : "Привет!", `${WEEKDAYS[now.getDay()]}, ${now.getDate()} ${MONTHS_GEN[now.getMonth()]}`)}
+      <div class="bento">
+        <section class="t s8 hero3 tall ${asleep ? "night" : ""}">
+          <div class="glow" aria-hidden="true"></div>
+          <div class="pet-win">${petPic(base, "breathe", "heroPet")}</div>
+          ${rs ? "" : `<button type="button" class="stroke" id="stroke" title="Погладь питомца" aria-label="Погладь питомца"></button>`}
+          <div class="hearts" id="hearts" aria-hidden="true"></div>
+          <div class="h3-text">
+            <span class="kicker" id="mood">${asleep ? "Учёба откроется после сна" : rs ? "Скоро вернёмся к учёбе" : Game.mood(pet)}</span>
+            <h2 class="big">${title}</h2>
+            ${cta}
+            ${rs ? "" : `<div class="pms"><button type="button" class="pm" id="actPlay" title="2 минуты отдыха: настроение растёт, тратится энергия">Перерыв</button><button type="button" class="pm" id="actSleep" title="5 минут сна: энергия растёт, учёба закрыта">Уложить спать</button></div>`}
+          </div>
+          <div class="strip" id="statCards">${petStrip()}</div>
+        </section>
+        <section class="t white s4 cal-tile" id="calendar">${monthCalendar()}</section>
+
+        <section class="t pale s3 fact"><div class="t-head"><h2>Серия</h2>${FLAME}</div><b class="num huge">${streak}</b><span>${plural(streak, "день", "дня", "дней")} подряд</span></section>
+        <a class="t latte s3 fact" href="#/cards"><div class="t-head"><h2>Карточки</h2>${ARROW}</div><b class="num huge">${due}</b><span>${due ? "пора повторить" : "всё повторено"}</span></a>
+        <section class="t white s6 wk-tile"><div class="t-head"><h2>Верные ответы</h2><span class="soft">за 7 дней${acc ? ` · точность ${acc}%` : ""}</span></div>${weekChart()}</section>
+
+        <section class="t white s7" id="planBox">${planCard()}</section>
+        <div class="s5 stack">
+          <section class="t pale lvl"><div><h2>Уровень питомца</h2><p>${xp} из ${Game.XP_PER_LEVEL} XP до следующего уровня</p>${bar((xp / Game.XP_PER_LEVEL) * 100)}</div><b class="num huge">${Game.level(pet)}</b></section>
+          <a class="t white ask" href="#/tutor"><div><h2>Спросить учителя</h2><p class="soft">Подскажет следующий шаг, а решаешь ты</p></div>${ARROW}</a>
+        </div>
+        ${homeTopics()}
+        ${Api.auth() ? "" : `<section class="t latte s12 save3"><div><h2>Не потеряй прогресс</h2><p>Сейчас всё хранится только в этом браузере. Создай аккаунт, и питомец, серия и карточки откроются на любом устройстве.</p></div>
+          <div class="row"><a class="btn" href="#/account" id="saveReg">Создать аккаунт</a><a class="btn btn-soft" href="#/new">Новый питомец</a></div></section>`}
+      </div>`;
+
+    bindCalendar();
+    const say = (text) => { $("#mood").textContent = text; };
+    if (!rs) {
+      const joy = () => { setPose($("#heroPet"), "happy", 2200); say("Мне нравится, когда ты рядом."); };
+      bindStroke($("#stroke"), $("#hearts"), joy);
+      $("#stroke").onclick = () => { joy(); bump($("#heroPet"), "jump"); };
+      $("#actPlay").onclick = () => {
+        const r = Game.play(pet);
+        if (!r.ok) { bump($("#heroPet"), "shake"); say(r.text); toast(r.text, "!"); return; }
+        toast(r.text, "♪");
+        go("#/rest");
+      };
+      $("#actSleep").onclick = () => {
+        const r = Game.sleep(pet);
+        if (!r.ok) { say(r.text); toast(r.text, "!"); return; }
+        toast(r.text, "☾");
+        go("#/rest");
+      };
+    }
+    if ($("#saveReg")) $("#saveReg").onclick = (e) => { e.preventDefault(); accMode = "register"; go("#/account"); };
   }
 
   // ============================================================
   //  Учёба: выбор темы и уровня
   // ============================================================
-  function learnPage() {
+  let topicTab = "all";
+  function learnPage(jump) {
     const questions = Game.loadQuestions();
     const topics = Game.allTopics(questions);
     if (!topics.includes(learn.topic)) learn.topic = topics[0];
     const levels = Game.levelsFor(learn.topic, questions).concat(Game.ALL);
     if (!levels.includes(learn.level)) learn.level = levels[0];
+    const progress = (t) => t === Game.MISTAKES ? null : Game.sectionProgress(pet, t, Game.ALL, questions);
+    const cur = progress(learn.topic), cnt = Game.countFor(learn.topic, questions);
+    const shown = topics.filter((t) => { const pr = progress(t); return topicTab === "all" || (topicTab === "started" ? pr && pr.solved > 0 : pr && !pr.solved); });
 
     view.innerHTML = `
-      <section class="page-head reveal">
-        <div>
-          <span class="eyebrow" style="--i:0">Учёба</span>
-          <h1 style="--i:1">Что учим сегодня?</h1>
-          <p style="--i:2">За каждый верный ответ ${esc(pet.name)} получает еду и опыт. Чем сложнее уровень, тем больше опыта.</p>
-        </div>
-        ${petBox("read")}
-      </section>
+      ${pageTop("Что учим сегодня?", "Выбери предмет и уровень")}
+      <div class="bento">
+        <section class="t s8 hero3 plain" id="learnHero">
+          <div class="pet-win">${petPic("read", "breathe")}</div>
+          <div class="h3-text wide">
+            <span class="kicker">${cur && cur.solved ? "Продолжи предмет" : "Выбран предмет"}</span>
+            <h2 class="big">${esc(learn.topic)}</h2>
+            <div class="lvls" id="levels" role="group" aria-label="Уровень">
+              ${levels.map((l) => {
+                const pr = learn.topic === Game.MISTAKES ? null : Game.sectionProgress(pet, learn.topic, l, questions);
+                return `<button type="button" class="tab ${l === learn.level ? "on" : ""}" aria-pressed="${l === learn.level}" data-level="${esc(l)}"><span>${esc(l)}</span>${pr && pr.done ? ` ${TICK}` : ""}</button>`;
+              }).join("")}
+            </div>
+            <button class="btn" id="go">${cur && cur.solved ? "Продолжить" : "Начать"}</button>
+            <span class="kicker">${cur ? `${cur.solved} из ${cur.total} вопросов решено` : `${cnt} ${plural(cnt, "вопрос", "вопроса", "вопросов")} ждут повторения`}</span>
+          </div>
+        </section>
+        <section class="t pale s4 lvl-test"><h2>${pet.placement ? "Твой уровень английского" : "Не знаешь уровень английского?"}</h2>
+          <p>${pet.placement ? "Можно пройти тест ещё раз." : "Пройди тест на 5–7 минут, и сайт подскажет, с какого уровня начать."}</p>
+          <div class="lt-foot"><div><b class="num">${pet.placement ? esc(pet.placement.level) : 20}</b><span>${pet.placement ? "по тесту" : "вопросов"}</span></div><a class="btn" href="#/test">${pet.placement ? "Пройти снова" : "Пройти тест"}</a></div></section>
 
-      <div class="step"><span class="step-n">01</span><h3>Тема</h3></div>
-      <div class="topic-grid reveal">
-        ${topics.map((t, i) => {
-          const meta = Game.TOPIC_META[t] || { code: t.slice(0, 2).toUpperCase(), about: "Твоя тема" };
-          const cnt = Game.countFor(t, questions);
-          const pr = t === Game.MISTAKES ? null : Game.sectionProgress(pet, t, Game.ALL, questions);
-          return `<button class="topic ${t === learn.topic ? "sel" : ""} ${t === Game.MISTAKES ? "mist" : ""}" data-topic="${esc(t)}" style="--i:${i}">
-            <span class="chip t-count">${pr ? `${pr.solved}/${pr.total}` : `${cnt} ${plural(cnt, "вопрос", "вопроса", "вопросов")}`}</span>
-            ${pr ? `<span class="t-bar"><span style="width:${pr.total ? (pr.solved / pr.total) * 100 : 0}%"></span></span>` : ""}
-            <span class="code">${esc(meta.code)}</span>
-            <span class="t-name">${esc(t)}</span>
-            <span class="t-about">${esc(meta.about)}</span>
-          </button>`;
-        }).join("")}
-      </div>
+        <div class="s12 tabs" role="group" aria-label="Предметы">${[["all", "Все"], ["started", "Начатые"], ["fresh", "Новые"]].map(([k, n]) => `<button type="button" class="tab ${k === topicTab ? "on" : ""}" aria-pressed="${k === topicTab}" data-tab="${k}">${n}</button>`).join("")}</div>
 
-      ${learn.topic === "Английский" ? `<a class="card test-banner" href="#/test">
-        <span class="land-ic">A?</span>
-        <span><b>${pet.placement ? `Твой уровень по тесту: ${esc(pet.placement.level)}` : "Не знаешь свой уровень английского?"}</b>
-          <span class="muted">${pet.placement ? "Можно пройти тест ещё раз." : "Пройди тест из 20 вопросов (5–7 минут) — сайт подскажет, с какого уровня начать."}</span></span>
-        <span class="btn btn-sm">${pet.placement ? "Пройти снова" : "Пройти тест"}</span></a>` : ""}
-
-      <div class="step"><span class="step-n">02</span><h3>Уровень</h3></div>
-      <div class="pills" id="levels">
-        ${levels.map((l) => {
-          const pr = learn.topic === Game.MISTAKES ? null : Game.sectionProgress(pet, learn.topic, l, questions);
-          const tag = !pr ? (l === Game.TRAINER ? "∞" : "") : pr.done ? "✓" : `${pr.solved}/${pr.total}`;
-          return `<button class="pill ${l === learn.level ? "sel" : ""} ${pr && pr.done ? "done" : ""}" data-level="${esc(l)}">${esc(l)}${tag ? ` <span class="pill-tag">${tag}</span>` : ""}</button>`;
-        }).join("")}
-      </div>
-      <div class="hint" style="margin-top:12px">Опыт дают только за новые вопросы. Когда секция решена полностью, вопросы можно повторять, но уровень питомца от этого не растёт.
-        ${learn.topic === "Математика" ? "«Тренажёр» — бесконечные примеры на счёт, за каждый +3 XP." : ""}
-      </div>
-
-      <div class="learn-go">
-        <button class="btn btn-sun" id="go" style="padding:18px 34px;font-size:18px">Начать <span class="arr">${I.arrow}</span></button>
-        <span class="muted">${esc(learn.topic)} · ${esc(learn.level)}</span>
-        <a class="btn btn-ghost btn-sm" href="#/my">${I.plus} Мои вопросы</a>
+        ${shown.map((t) => {
+          const meta = Game.TOPIC_META[t] || { about: "Твоя тема" }, pr = progress(t), n = Game.countFor(t, questions);
+          const pct = pr && pr.total ? Math.round((pr.solved / pr.total) * 100) : 0;
+          return `<button type="button" class="t s4 subj ${t === learn.topic ? "latte" : pr && pr.solved ? "pale" : "white"}" data-topic="${esc(t)}" aria-pressed="${t === learn.topic}">
+            <span class="t-head"><span>${esc(meta.about)}</span>${ARROW}</span><b>${esc(t)}</b>
+            <span class="subj-n"><span class="num">${pr ? pct + "%" : n}</span><span>${pr ? `${pr.solved} из ${pr.total}` : plural(n, "вопрос", "вопроса", "вопросов")}</span></span>${pr ? bar(pct) : ""}</button>`;
+        }).join("") || `<p class="s12 soft">Здесь пока пусто.</p>`}
+        <a class="t white ${["s12", "s8", "s4"][shown.length % 3]} ask" href="#/my"><div><h2>Свой предмет</h2><p class="soft">Добавь свои вопросы, и питомец будет спрашивать их вместе с остальными</p></div>${ARROW}</a>
+        <p class="s12 soft fine">Опыт дают только за новые вопросы, повторять можно сколько угодно.${learn.topic === "Математика" ? " «Тренажёр» — бесконечные примеры на счёт, за каждый +3 XP." : ""}</p>
       </div>`;
 
-    $$(".topic").forEach((b) => b.onclick = () => { learn.topic = b.dataset.topic; learnPage(); });
-    $$(".pill").forEach((b) => b.onclick = () => { learn.level = b.dataset.level; learnPage(); });
+    $$(".subj").forEach((b) => b.onclick = () => { learn.topic = b.dataset.topic; learnPage(true); });
+    $$("[data-tab]").forEach((b) => b.onclick = () => { topicTab = b.dataset.tab; learnPage(); });
+    $$("[data-level]").forEach((b) => b.onclick = () => { learn.level = b.dataset.level; learnPage(); });
+    if (jump === true) { window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); $("#go").focus({ preventScroll: true }); }
     $("#go").onclick = () => {
       pet.topic = learn.topic; pet.level = learn.level; Game.savePet(pet);
       quiz = null;
@@ -597,30 +476,21 @@
   function quizPage() {
     if (!quiz) quiz = { recent: [], n: 0, right: 0, q: null, answered: false };
     view.innerHTML = `
-      <section class="quiz">
-        <div class="quiz-card">
-          <div class="quiz-top">
-            <span class="chip plum">${esc(learn.topic)}</span><span class="chip">${esc(learn.level)}</span>
-            <span class="chip" id="secProg"></span>
-            <span class="sp"></span>
-            ${Game.TOPICS[learn.topic] && learn.level !== Game.TRAINER && learn.level !== Game.ALL ? `<button class="btn btn-ghost btn-sm" id="aiMore" title="ИИ составит 10 новых вопросов этой темы и уровня">✦ Новые от ИИ</button>` : ""}
-            <a class="btn btn-ghost btn-sm" href="#/learn">Сменить тему</a>
-          </div>
-          <div class="progress-line" title="Опыт до следующего уровня"><span id="xpLine"></span></div>
+      <div class="run"><a class="btn btn-soft btn-sm" href="#/learn">Выйти</a><span class="bar"><i id="secBar"></i></span><b class="num" id="secProg"></b></div>
+      <div class="bento">
+        <section class="t white s8 qz">
+          <div class="qz-top"><span class="tag">${esc(learn.topic)}</span><span class="tag lite">${esc(learn.level)}</span><span class="sp"></span>
+            ${Game.TOPICS[learn.topic] && learn.level !== Game.TRAINER && learn.level !== Game.ALL ? `<button class="btn btn-soft btn-sm" id="aiMore" title="ИИ составит 10 новых вопросов этой темы и уровня">Новые от ИИ</button>` : ""}</div>
           <div id="qBody"></div>
-        </div>
-        <aside class="quiz-side">
-          <div class="side-pet">
-            ${petBox("read", "", "quizPet")}
-            <div class="bubble" id="quizSay">Я готов! Читаю вопрос вместе с тобой.</div>
-          </div>
-          <div class="side-score">
-            <div><b id="sRight">0</b><span>верно</span></div>
-            <div><b id="sStreak">${pet.streak}</b><span>серия</span></div>
-            <div><b id="sFood">${pet.food}</b><span>сытость</span></div>
-          </div>
+        </section>
+        <aside class="t s4 coach" id="coach">
+          <h2 class="big" id="coachT" aria-live="polite">Не спеши</h2>
+          <p id="quizSay">Прочитай вопрос ещё раз и подумай.</p>
+          <b class="num coach-xp" id="coachXp"></b>
+          ${petPic("read", "breathe", "quizPet")}
+          <div class="coach-n"><span><b id="sRight">0</b> верно</span><span><b id="sStreak">${pet.streak}</b> подряд</span></div>
         </aside>
-      </section>`;
+      </div>`;
     nextQuestion();
     if ($("#aiMore")) $("#aiMore").onclick = () => moreFromAI($("#aiMore"));
 
@@ -641,17 +511,16 @@
     drawSectionProgress(questions);
     quiz.q = q;
     quiz.answered = false;
-    $("#xpLine").style.width = (Game.xpInLevel(pet) / Game.XP_PER_LEVEL) * 100 + "%";
     const body = $("#qBody");
+    coach("", "Не спеши", ["Прочитай вопрос ещё раз и подумай.", "Сначала убери варианты, которые точно не подходят.", "Ошибаться можно: покажу правильный ответ."][quiz.n % 3]);
     if (!q) {
       if (learn.topic === Game.MISTAKES) {
-        body.innerHTML = `<div class="empty">${petBox("proud")}<b>Все ошибки исправлены!</b><br>Выбери новую тему в разделе
-          <a href="#/learn" style="color:var(--violet);font-weight:600">«Учёба»</a>.</div>`;
+        body.innerHTML = `<div class="nothing"><h2 class="q-text">Все ошибки исправлены!</h2><a class="btn" href="#/learn">Выбрать предмет</a></div>`;
+        coach("ok", "Чисто!", "Ни одной ошибки в списке.");
         setPose($("#quizPet"), "proud");
         return;
       }
-      body.innerHTML = `<div class="empty">Здесь пока нет вопросов. Добавь свои в разделе
-        <a href="#/my" style="color:var(--violet);font-weight:600">«Мои вопросы»</a> или выбери другую тему.</div>`;
+      body.innerHTML = `<div class="nothing"><h2 class="q-text">Здесь пока нет вопросов</h2><div class="row"><a class="btn" href="#/my">Добавить свои</a><a class="btn btn-soft" href="#/learn">Другой предмет</a></div></div>`;
       return;
     }
     quiz.n += 1;
@@ -665,7 +534,7 @@
       </div>
       ${q.options
         ? `<div class="opts">${q.options.map((o, i) => `<button class="opt" style="--i:${i}" data-v="${esc(o)}"><span class="l">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
-           <div class="kbd">Можно отвечать клавишами <kbd>1</kbd>–<kbd>4</kbd>, дальше — <kbd>Enter</kbd></div>`
+           <div class="kbd fine">Можно отвечать клавишами <kbd>1</kbd>–<kbd>4</kbd>, дальше — <kbd>Enter</kbd></div>`
         : `<form class="typed" id="typed"><input class="input" id="typedIn" placeholder="Напиши ответ…" autocomplete="off">
              <button class="btn">Проверить</button></form>
            <div class="kbd">Регистр и точка в конце не важны</div>`}
@@ -700,6 +569,14 @@
     }
   }
 
+  /** Плашка справа от вопроса: настроение (пусто, ok, bad), заголовок, текст и опыт. */
+  function coach(mood, title, text, xp = "") {
+    $("#coach").className = "t s4 coach " + mood;
+    $("#coachT").textContent = title;
+    $("#quizSay").textContent = text;
+    $("#coachXp").textContent = xp;
+  }
+
   function onAnswer(ok) {
     quiz.answered = true;
     const q = quiz.q;
@@ -707,21 +584,15 @@
     const lvl = q.fromLevel || (learn.level === Game.ALL ? q.level : learn.level);
     const res = Game.answer(pet, ok, Game.difficulty(q.from || learn.topic, lvl), q);
     const box = $("#quizPet");
-    const say = $("#quizSay");
     if (ok) {
       quiz.right += 1;
-      setPose(box, res.levelUp ? "proud" : "eat", res.levelUp ? 3500 : 2600);
+      setPose(box, "proud");
       bump(box, "jump");
-      const pop = document.createElement("div");
-      pop.className = "xp-pop";
-      pop.textContent = res.repeat ? "повтор" : `+${res.gained} XP`;
-      $(".side-pet").append(pop);
-      setTimeout(() => pop.remove(), 1500);
-      say.textContent = res.repeat ? "Это мы уже знаем — хорошо закрепили!" : res.bonus ? `Серия ${pet.streak}! Бонус +10 XP` : ["Ням! Вкусный ответ.", "Верно! Ещё такой же?", "Отлично, я сыт и доволен."][quiz.n % 3];
+      coach("ok", res.bonus ? `Серия ${pet.streak}!` : "Верно!", res.repeat ? "Это мы уже знаем — хорошо закрепили!" : ["Ням! Вкусный ответ.", "Ещё такой же?", "Отличный ход мысли."][quiz.n % 3], res.repeat ? "" : `+${res.gained} XP`);
     } else {
-      setPose(box, "sad", 2600);
+      setPose(box, "sad");
       bump(box, "shake");
-      say.textContent = "Ничего, в следующий раз получится.";
+      coach("bad", "Почти!", "Ничего, в следующий раз получится.");
     }
     if (res.levelUp) {
       confetti();
@@ -729,8 +600,6 @@
     }
     $("#sRight").textContent = `${quiz.right}/${quiz.n}`;
     $("#sStreak").textContent = pet.streak;
-    $("#sFood").textContent = pet.food;
-    $("#xpLine").style.width = (Game.xpInLevel(pet) / Game.XP_PER_LEVEL) * 100 + "%";
     updateHeader("learn");
 
     $("#fb").innerHTML = `<div class="fb ${ok ? "good" : "bad"}">
@@ -788,7 +657,7 @@
       if (quiz && quiz.answered) nextQuestion();
     } catch (e) { toast(esc(e.message), "!"); }
     btn.disabled = false;
-    btn.textContent = "✦ Новые от ИИ";
+    btn.textContent = btn.id === "aiMore2" ? "Ещё 10 от ИИ" : "Новые от ИИ";
   }
 
   /** Счётчик «решено 12/25» в шапке вопроса. */
@@ -796,8 +665,10 @@
     const el = $("#secProg");
     if (!el) return;
     const pr = learn.topic === Game.MISTAKES ? null : Game.sectionProgress(pet, learn.topic, learn.level, questions);
-    el.style.display = pr ? "" : "none";
-    if (pr) el.textContent = pr.done ? "секция решена ✓" : `решено ${pr.solved}/${pr.total}`;
+    // у ошибок и тренажёра нет конца секции — там полоса показывает опыт до следующего уровня
+    const xp = Game.xpInLevel(pet);
+    el.textContent = pr ? `${pr.solved}/${pr.total}` : `${xp}/${Game.XP_PER_LEVEL} XP`;
+    $("#secBar").style.width = (pr ? (pr.total ? pr.solved / pr.total : 0) : xp / Game.XP_PER_LEVEL) * 100 + "%";
   }
 
   /** Секция решена целиком: поздравляем и предлагаем следующий уровень. */
@@ -813,7 +684,7 @@
     box.innerHTML = `<span class="ic">★</span><span class="sp"><b>Секция пройдена!</b> Все вопросы «${esc(topic)} · ${esc(lvl)}» решены.
         ${next && next !== Game.TRAINER ? `Пора на следующий уровень: <b>${esc(next)}</b>.` : "Это был самый сложный уровень — ты молодец!"}</span>
       ${next && next !== Game.TRAINER ? `<button class="btn btn-sun btn-sm" id="nextLevel">Уровень ${esc(next)} <span class="arr">${I.arrow}</span></button>` : ""}
-      <button class="btn btn-ghost btn-sm" id="aiMore2">✦ Ещё 10 от ИИ</button>`;
+      <button class="btn btn-ghost btn-sm" id="aiMore2">Ещё 10 от ИИ</button>`;
     $("#fb").append(box);
     $("#aiMore2").onclick = () => moreFromAI($("#aiMore2"));
     const nl = $("#nextLevel");
@@ -833,60 +704,41 @@
   function focusPage() {
     const st = Timer.state();
     const today = Game.dayStats();
+    const stat = (id, n, name) => `<div class="row-item fstat"><span class="ri-t">${name}</span><b class="num" id="${id}">${n}</b></div>`;
     view.innerHTML = `
-      <section class="focus">
-        <div class="focus-panel ${st.mode === "focus" ? "" : "break"}" id="fPanel">
-          <div class="modes" id="modes">
-            ${Object.entries(Timer.MODES).map(([k, m]) => `<button data-mode="${k}" class="${k === st.mode ? "sel" : ""}">${m.label}</button>`).join("")}
+      ${pageTop("Фокус", "Один таймер, одно дело, никаких отвлечений")}
+      <div class="bento focus3">
+        <section class="t latte s8 ftile ${st.mode === "focus" ? "" : "break"}" id="fPanel">
+          <div class="tabs" id="modes">
+            ${Object.entries(Timer.MODES).map(([k, m]) => `<button class="tab ${k === st.mode ? "on" : ""}" data-mode="${k}">${m.label}</button>`).join("")}
           </div>
-          <div class="ring-wrap">
-            <svg class="ring" viewBox="0 0 400 400">
-              <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#FFC7E3"/><stop offset="1" stop-color="#9FE6FF"/>
-              </linearGradient></defs>
-              <circle class="ticks" cx="200" cy="200" r="196"/>
-              <circle class="track" cx="200" cy="200" r="${R}"/>
-              <circle class="bar" id="ringBar" cx="200" cy="200" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="0"/>
-            </svg>
-            <div class="ring-in">
-              <div class="time-label" id="tLabel"></div>
-              <div class="time" id="tTime">00:00</div>
-              <div class="time-label" id="tRound"></div>
-            </div>
+          <div class="fring">
+            <svg viewBox="0 0 400 400" aria-hidden="true"><circle class="track" cx="200" cy="200" r="${R}"/><circle class="bar3" id="ringBar" cx="200" cy="200" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="0" transform="rotate(-90 200 200)"/></svg>
+            <div class="fring-in"><span id="tLabel"></span><span class="num" id="tTime">00:00</span><span id="tRound"></span></div>
           </div>
-          <div class="controls">
-            <button class="round-btn" id="tReset" title="Сбросить">${I.reset}</button>
-            <button class="btn btn-sun" id="tMain"></button>
-            <button class="round-btn" id="tSkip" title="Пропустить">${I.skip}</button>
+          <div class="row fbtns">
+            <button class="btn" id="tMain"></button>
+            <button class="btn btn-soft" id="tReset">Сбросить</button>
+            <button class="btn btn-soft" id="tSkip">Пропустить</button>
           </div>
-          <div class="presets" id="presets"></div>
-          <input class="task-input" id="tTask" maxlength="80" placeholder="Над чем работаешь? Например: глава 3 по физике" value="${esc(st.task)}">
-        </div>
-
-        <aside class="focus-side">
-          <div class="card white focus-pet">
-            ${petBox("idle", "", "focusPet")}
-            <div class="bubble" id="focusSay"></div>
-          </div>
-          <div class="today">
-            <div><b id="dSessions">${today.sessions}</b><span>сессий сегодня</span></div>
-            <div><b id="dMinutes">${today.minutes}</b><span>минут фокуса</span></div>
-            <div><b id="dDistr">${today.distractions}</b><span>отвлечений</span></div>
-          </div>
-          <div class="card rules">
-            <b>Как это работает</b>
-            <ol>
-              <li><b>Выбери время</b> и нажми «Старт». Питомец сядет за ноутбук вместе с тобой.</li>
-              <li><b>Не уходи со вкладки.</b> Если переключишься на другую, питомец заметит и загрустит.</li>
-              <li><b>За каждую сессию</b> — опыт: 25 минут дают +20 XP. После четырёх сессий — длинный перерыв.</li>
-            </ol>
-          </div>
-          <div class="card white" style="display:grid;gap:14px">
+          <div class="tabs" id="presets"></div>
+          <div class="field ftask"><label for="tTask">Над чем работаешь</label><input class="input" id="tTask" maxlength="80" placeholder="Например: глава 3 по физике" value="${esc(st.task)}"></div>
+        </section>
+        <div class="s4 stack">
+          <section class="t white desk fpet"><h2 id="focusSay" aria-live="polite"></h2>${petPic("idle", "", "focusPet")}</section>
+          <section class="t pale"><h2>Сегодня</h2><div class="rows">${stat("dSessions", today.sessions, "Сессии")}${stat("dMinutes", today.minutes, "Минуты фокуса")}${stat("dDistr", today.distractions, "Отвлечения")}</div></section>
+          <section class="t white fset">
             <label class="toggle">Звук в конце <input type="checkbox" id="tSound" ${st.sound ? "checked" : ""}><span class="sw"></span></label>
             <label class="toggle">Режим «без отвлечений» <input type="checkbox" id="tZen" ${document.body.classList.contains("zen") ? "checked" : ""}><span class="sw"></span></label>
-          </div>
-        </aside>
-      </section>`;
+          </section>
+        </div>
+        <section class="t white s12 how3"><h2>Как это работает</h2>
+          <div class="how3-g">
+            <div><b>Выбери время</b><span class="soft">и нажми «Старт». Питомец сядет за ноутбук вместе с тобой.</span></div>
+            <div><b>Не уходи со вкладки</b><span class="soft">Если переключишься на другую, питомец заметит и загрустит.</span></div>
+            <div><b>Получи опыт</b><span class="soft">25 минут дают +20 XP. После четырёх сессий будет длинный перерыв.</span></div>
+          </div></section>
+      </div>`;
 
     $$("#modes button").forEach((b) => b.onclick = () => {
       if (Timer.state().running && !confirm("Таймер идёт. Переключить режим и сбросить время?")) return;
@@ -914,7 +766,7 @@
   function drawPresets() {
     const st = Timer.state();
     $("#presets").innerHTML = Timer.MODES[st.mode].presets
-      .map((m) => `<button data-min="${m}" class="${st.minutes[st.mode] === m ? "sel" : ""}" ${st.running ? "disabled" : ""}>${m} мин</button>`).join("");
+      .map((m) => `<button data-min="${m}" class="tab ${st.minutes[st.mode] === m ? "on" : ""}" ${st.running ? "disabled" : ""}>${m} мин</button>`).join("");
     $$("#presets button").forEach((b) => b.onclick = () => { Timer.setMinutes(+b.dataset.min); drawPresets(); });
   }
 
@@ -978,7 +830,7 @@
         updateHeader(currentRoute());
       } else if (data.mode !== "focus" && !data.skipped) {
         Game.breakDone(pet);
-        toast("Перерыв окончен. Настроение и энергия +2", "☕");
+        toast("Перерыв окончен. Настроение и энергия +2", "♪");
       }
       const t = Game.dayStats();
       if ($("#dSessions")) {
@@ -1019,57 +871,36 @@
     const mine = Game.loadMyQuestions();
     const topics = Game.allTopics(Game.loadQuestions());
     view.innerHTML = `
-      <section class="page-head reveal">
-        <div>
-          <span class="eyebrow" style="--i:0">Мои вопросы</span>
-          <h1 style="--i:1">Свой предмет</h1>
-          <p style="--i:2">Добавь вопросы по любой теме — истории, биологии, словам к экзамену. Они появятся в «Учёбе» с уровнем «Мои».</p>
-        </div>
-        ${petBox("focus")}
-      </section>
-
-      <section class="my-grid" style="margin-top:28px">
-        <form class="card my-form" id="myForm" autocomplete="off">
-          <h3>Новый вопрос</h3>
+      ${pageTop("Свой предмет", "Добавь вопросы по любой теме, и питомец будет их спрашивать")}
+      <div class="bento">
+        <form class="t white s7 my3" id="myForm" autocomplete="off">
+          <h2>Новый вопрос</h2>
           <div class="field"><label for="fTopic">Тема</label>
             <input class="input" id="fTopic" list="topicList" placeholder="Например: История" required value="${esc(localStorage.getItem("petTeacher.lastTopic") || "")}">
             <datalist id="topicList">${topics.map((t) => `<option value="${esc(t)}">`).join("")}</datalist></div>
           <div class="field"><label for="fQ">Вопрос</label>
-            <textarea class="input" id="fQ" placeholder="В каком году началась Вторая мировая война?" required></textarea></div>
+            <textarea class="input" id="fQ" rows="2" placeholder="В каком году началась Вторая мировая война?" required></textarea></div>
           <div class="field"><label for="fA">Правильный ответ</label>
             <input class="input" id="fA" placeholder="1939" required></div>
-          <div class="field"><label>Неверные варианты <span style="font-weight:400">(можно не заполнять)</span></label>
+          <div class="field"><label>Неверные варианты <span class="soft">(можно не заполнять)</span></label>
             <div class="wrong3">
-              <input class="input fW" placeholder="Вариант 1"><input class="input fW" placeholder="Вариант 2"><input class="input fW" placeholder="Вариант 3">
-            </div>
-            <span class="hint">Есть варианты — будет выбор из кнопок. Нет — ответ нужно будет напечатать.</span></div>
-          <button class="btn">${I.plus} Сохранить вопрос</button>
+              <input class="input fW" aria-label="Вариант 1" placeholder="Вариант 1"><input class="input fW" aria-label="Вариант 2" placeholder="Вариант 2"><input class="input fW" aria-label="Вариант 3" placeholder="Вариант 3">
+            </div></div>
+          <p class="soft fine">Есть варианты — будет выбор из кнопок. Нет — ответ нужно будет напечатать.</p>
+          <div class="row"><button class="btn">Сохранить вопрос</button></div>
         </form>
-
-        <div>
-          <div class="list-head">
-            <h3>Сохранено: ${mine.length}</h3>
-            ${mine.length ? `<button class="btn btn-sun btn-sm" id="learnMine">Учить мои вопросы <span class="arr">${I.arrow}</span></button>` : ""}
-          </div>
-          <div class="q-list">
-            ${mine.length ? mine.slice().reverse().map((q, i) => `
-              <div class="q-item" style="--i:${i}" data-id="${esc(q.id)}">
-                <span class="n">${String(mine.length - i).padStart(2, "0")}</span>
-                <div>
-                  <div class="qq">${esc(q.question)}</div>
-                  <div class="meta">
-                    <span class="chip plum">${esc(q.topic)}</span>
-                    <span class="chip good">✓ ${esc(q.answer)}</span>
-                    ${q.wrong.map((w) => `<span class="chip">${esc(w)}</span>`).join("")}
-                    ${q.wrong.length ? "" : '<span class="chip">ввод с клавиатуры</span>'}
-                  </div>
-                </div>
-                <button class="del" title="Удалить">${I.trash}</button>
-              </div>`).join("")
-            : `<div class="empty">${petBox("idle")}Пока пусто. Напиши первый вопрос слева.</div>`}
-          </div>
-        </div>
-      </section>`;
+        <section class="t latte s5 desk my-pet"><h2 class="big">Можно всё: от химии до правил дороги</h2>${petPic("idle")}</section>
+        <section class="t white s12 my-list">
+          <div class="t-head"><h2>Сохранено: ${mine.length}</h2>${mine.length ? `<button class="btn btn-sm" id="learnMine">Учить мои вопросы</button>` : ""}</div>
+          ${mine.length ? `<div class="rows">${mine.slice().reverse().map((q) => `
+            <div class="row-item q-item" data-id="${esc(q.id)}">
+              <div class="ri-t" data-noi18n><b>${esc(q.question)}</b>
+                <span class="my-tags"><span class="tag">${esc(q.topic)}</span><span class="tag good">${esc(q.answer)}</span>${q.wrong.map((w) => `<span class="tag lite">${esc(w)}</span>`).join("")}</span>
+              </div>
+              <button class="del" title="Удалить" aria-label="Удалить">${I.trash}</button>
+            </div>`).join("")}</div>` : `<p class="soft">Пока пусто. Здесь появятся твои вопросы.</p>`}
+        </section>
+      </div>`;
 
     $("#myForm").onsubmit = (e) => {
       e.preventDefault();
@@ -1105,45 +936,36 @@
     const decks = Cards.decks(cards);
     const dueAll = Cards.due(null, cards).length;
     const starters = Object.keys(Cards.STARTER).filter((d) => !decks.includes(d));
+    if (openDeck && !decks.includes(openDeck)) openDeck = null;
+    const next = cards.slice().sort((a, b) => a.due - b.due)[0];
 
     view.innerHTML = `
-      <section class="page-head reveal">
-        <div>
-          <span class="eyebrow" style="--i:0">Карточки</span>
-          <h1 style="--i:1">Запоминай надолго</h1>
-          <p style="--i:2">Каждая карточка возвращается ровно тогда, когда начинает забываться.
-            ${dueAll ? `Сегодня к повторению: <b>${dueAll}</b>.` : cards.length ? "На сегодня всё повторено!" : "Создай первую карточку или возьми готовую колоду."}</p>
-          ${dueAll ? `<button class="btn btn-white" id="revAll" style="margin-top:22px;--i:3">Повторить всё · ${dueAll} <span class="arr">${I.arrow}</span></button>` : ""}
-        </div>
-        ${petBox(dueAll ? "read" : "happy")}
-      </section>
-
-      <section class="my-grid" style="margin-top:28px">
-        <form class="card my-form" id="cardForm" autocomplete="off">
-          <h3>Новая карточка</h3>
+      ${pageTop("Карточки", "Повторяй маленькими шагами каждый день")}
+      <div class="bento">
+        <section class="t s8 hero3 plain">
+          <div class="pet-win">${petPic("idle", "breathe")}</div>
+          <div class="h3-text">
+            <span class="kicker">${dueAll ? "На сегодня" : cards.length ? "На сегодня всё" : "Начни с первой колоды"}</span>
+            <h2 class="big">${dueAll ? `${dueAll} ${plural(dueAll, "карточка ждёт", "карточки ждут", "карточек ждут")} повтора` : cards.length ? "Всё повторено" : "Запоминай надолго"}</h2>
+            ${dueAll ? `<button class="btn" id="revAll">Повторить</button>` : ""}
+            <span class="kicker">${dueAll ? `Около ${Math.max(1, Math.round(dueAll / 4))} мин` : next ? `Следующий повтор: ${Cards.whenText(next)}` : "Карточка возвращается, когда начинает забываться"}</span>
+          </div>
+        </section>
+        <form class="t white s4 new-card" id="cardForm" autocomplete="off">
+          <h2>Новая карточка</h2>
           <div class="field"><label for="cDeck">Колода</label>
             <input class="input" id="cDeck" list="deckList" placeholder="Например: Английские слова" required value="${esc(localStorage.getItem("petTeacher.lastDeck") || "")}">
             <datalist id="deckList">${decks.map((d) => `<option value="${esc(d)}">`).join("")}</datalist></div>
-          <div class="field"><label for="cFront">Лицевая сторона — вопрос или слово</label>
-            <textarea class="input" id="cFront" placeholder="photosynthesis" required></textarea></div>
-          <div class="field"><label for="cBack">Обратная сторона — ответ</label>
-            <textarea class="input" id="cBack" placeholder="фотосинтез — образование веществ на свету" required></textarea></div>
-          <button class="btn">${I.plus} Добавить карточку</button>
-          <span class="hint">Одна карточка — один факт. Короткие карточки запоминаются лучше длинных.</span>
+          <div class="field"><label for="cFront">Вопрос или слово</label>
+            <input class="input" id="cFront" placeholder="photosynthesis" required></div>
+          <div class="field"><label for="cBack">Ответ</label>
+            <input class="input" id="cBack" placeholder="фотосинтез" required></div>
+          <button class="btn">Добавить карточку</button>
         </form>
-
-        <div>
-          <div class="list-head"><h3>Колоды</h3><span class="muted">${cards.length} ${plural(cards.length, "карточка", "карточки", "карточек")}</span></div>
-          <div class="deck-list">
-            ${decks.length ? decks.map((d, i) => deckCard(d, cards, i)).join("") : `<div class="empty">${petBox("idle")}Пока нет ни одной карточки.</div>`}
-          </div>
-          ${starters.length ? `
-            <div class="starter">
-              <b>Готовые колоды</b>
-              <div class="row">${starters.map((d) => `<button class="btn btn-ghost btn-sm" data-starter="${esc(d)}">${I.plus} ${esc(d)} · ${Cards.STARTER[d].length}</button>`).join("")}</div>
-            </div>` : ""}
-        </div>
-      </section>`;
+        ${decks.map((d) => deckCard(d, cards)).join("")}
+        ${starters.map((d) => `<button type="button" class="t s4 deck3 dashed" data-starter="${esc(d)}"><span class="soft">Готовая колода</span><b>${esc(d)}</b><span class="soft">${Cards.STARTER[d].length} ${plural(Cards.STARTER[d].length, "карточка", "карточки", "карточек")}</span><span class="add">Добавить</span></button>`).join("")}
+        ${openDeck ? deckList(openDeck, cards) : ""}
+      </div>`;
 
     $("#cardForm").onsubmit = (e) => {
       e.preventDefault();
@@ -1151,7 +973,6 @@
       if (!deck || !front || !back) return;
       Cards.add(deck, front, back);
       localStorage.setItem("petTeacher.lastDeck", deck);
-      openDeck = deck;
       toast("Карточка добавлена");
       cardsPage();
       updateHeader("cards");
@@ -1160,7 +981,7 @@
     const ra = $("#revAll");
     if (ra) ra.onclick = () => startReview(null);
     $$("[data-review]").forEach((b) => b.onclick = () => startReview(b.dataset.review));
-    $$("[data-open]").forEach((b) => b.onclick = () => { openDeck = openDeck === b.dataset.open ? null : b.dataset.open; cardsPage(); });
+    $$("[data-open]").forEach((b) => b.onclick = () => { openDeck = openDeck === b.dataset.open ? null : b.dataset.open; cardsPage(); if (openDeck) $("#deckList3").scrollIntoView({ block: "nearest" }); });
     $$("[data-starter]").forEach((b) => b.onclick = () => {
       Cards.addStarter(b.dataset.starter);
       toast(`Колода «${esc(b.dataset.starter)}» добавлена`);
@@ -1174,33 +995,23 @@
     });
   }
 
-  function deckCard(d, cards, i) {
+  function deckCard(d, cards) {
     const list = cards.filter((c) => c.deck === d);
     const due = list.filter((c) => c.due <= Date.now()).length;
     const learned = list.filter((c) => c.interval >= 21).length;   // 3+ недели — считаем выученной
-    const studied = list.filter((c) => c.reps > 0).length;
     const open = openDeck === d;
-    return `<div class="card deck" style="--i:${i}">
-      <div class="deck-top">
-        <div>
-          <h4>${esc(d)}</h4>
-          <div class="meta">
-            ${due ? `<span class="chip grad">к повторению: ${due}</span>` : `<span class="chip good">на сегодня всё</span>`}
-            <span class="chip">всего ${list.length}</span>
-            <span class="chip">изучаются ${studied}</span>
-            <span class="chip">выучено ${learned}</span>
-          </div>
-        </div>
-        <div class="row">
-          <button class="btn btn-sm ${due ? "btn-sun" : "btn-ghost"}" data-review="${esc(d)}" ${due ? "" : "disabled"}>Повторить</button>
-          <button class="btn btn-ghost btn-sm" data-open="${esc(d)}">${open ? "Скрыть" : "Карточки"}</button>
-        </div>
-      </div>
-      <div class="deck-bar" title="Выучено"><span style="width:${list.length ? (learned / list.length) * 100 : 0}%"></span><span class="b2" style="width:${list.length ? ((studied - learned) / list.length) * 100 : 0}%"></span></div>
-      ${open ? `<div class="deck-cards">${list.map((c) => `
-        <div class="dc"><span class="f">${esc(c.front)}</span><span class="b">${esc(c.back)}</span>
-          <span class="w">${Cards.whenText(c)}</span><button class="del" data-del="${esc(c.id)}" title="Удалить">${I.trash}</button></div>`).join("")}</div>` : ""}
-    </div>`;
+    return `<section class="t s4 deck3 ${due ? "latte" : "white"}">
+      <b>${esc(d)}</b><span>${list.length} ${plural(list.length, "карточка", "карточки", "карточек")}${learned ? ` · выучено ${learned}` : ""}</span>
+      <span class="num">${due}</span><span>${due ? "на сегодня" : "всё повторено"}</span>
+      <div class="row"><button class="btn btn-sm ${due ? "" : "btn-soft"}" data-review="${esc(d)}" ${due ? "" : "disabled"}>Повторить</button><button class="btn btn-soft btn-sm" data-open="${esc(d)}" aria-expanded="${open}">${open ? "Скрыть" : "Список"}</button></div>
+    </section>`;
+  }
+
+  /** Список карточек выбранной колоды: под всеми плитками, чтобы ряды не рвались. */
+  function deckList(d, cards) {
+    const list = cards.filter((c) => c.deck === d);
+    return `<section class="t white s12 deck-list3" id="deckList3"><div class="t-head"><h2>${esc(d)}</h2><button class="btn btn-soft btn-sm" data-open="${esc(d)}">Скрыть</button></div><div class="rows">${list.map((c) => `
+        <div class="row-item dc3"><b data-noi18n>${esc(c.front)}</b><span data-noi18n>${esc(c.back)}</span><span class="soft">${Cards.whenText(c)}</span><button class="del" data-del="${esc(c.id)}" title="Удалить" aria-label="Удалить">${I.trash}</button></div>`).join("")}</div></section>`;
   }
 
   function startReview(deck) {
@@ -1214,36 +1025,15 @@
   function reviewPage() {
     if (!review) { location.hash = "#/cards"; return; }
     view.innerHTML = `
-      <section class="quiz">
-        <div class="quiz-card">
-          <div class="quiz-top">
-            <span class="chip plum">${esc(review.deck || "Все колоды")}</span>
-            <span class="chip" id="rLeft"></span>
-            <span class="sp"></span>
-            <a class="btn btn-ghost btn-sm" href="#/cards">Закончить</a>
-          </div>
-          <div class="progress-line"><span id="rLine"></span></div>
-          <div id="rBody"></div>
-        </div>
-        <aside class="quiz-side">
-          <div class="side-pet">
-            ${petBox("read", "", "cardPet")}
-            <div class="bubble" id="cardSay">Вспоминай ответ, а потом переверни карточку.</div>
-          </div>
-          <div class="side-score">
-            <div><b id="rDone">0</b><span>повторено</span></div>
-            <div><b id="rGood">0</b><span>вспомнила</span></div>
-            <div><b id="rFood">${pet.food}</b><span>сытость</span></div>
-          </div>
-        </aside>
-      </section>`;
+      <div class="run"><a class="btn btn-soft btn-sm" href="#/cards">К колодам</a><span class="bar"><i id="rLine"></i></span><b class="num" id="rLeft"></b></div>
+      <div id="rBody"></div>`;
     showCard();
     const onKey = (e) => {
-      if (!review || !$("#rBody")) return;
-      if ((e.key === " " || e.key === "Enter") && $("#flash") && !$("#flash").classList.contains("flipped")) { e.preventDefault(); flip(); return; }
+      if (!review || !$("#flash")) return;
+      if ((e.key === " " || e.key === "Enter") && !$("#flash").classList.contains("flipped")) { e.preventDefault(); flip(); return; }
       const g = { "1": 0, "2": 1, "3": 2, "4": 3 }[e.key];
-      const b = g !== undefined && $$(".rate button")[g];
-      if (b && $("#flash").classList.contains("flipped")) b.click();
+      const b = g !== undefined && $$(".grades3 button")[g];
+      if (b && !b.disabled) b.click();
     };
     document.addEventListener("keydown", onKey);
     cleanup.push(() => document.removeEventListener("keydown", onKey));
@@ -1255,75 +1045,85 @@
   ];
 
   function showCard() {
+    if (!review || !$("#rBody")) return;
     const left = review.queue.length;
-    $("#rLeft").textContent = `осталось ${left}`;
+    $("#rLeft").textContent = `${review.done}/${review.done + left}`;
     $("#rLine").style.width = (review.done / (review.done + left)) * 100 + "%";
     if (!left) { finishReview(); return; }
     const c = Cards.load().find((x) => x.id === review.queue[0]);
     if (!c) { review.queue.shift(); showCard(); return; }
-    setPose($("#cardPet"), "read");
     $("#rBody").innerHTML = `
-      <div class="flash-wrap q-in">
-        <button class="flash" id="flash" aria-label="Перевернуть карточку">
-          <span class="face front">
-            <span class="chip">${esc(c.deck)}</span>
-            <span class="ftext">${esc(c.front)}</span>
-            <span class="hint">Нажми или пробел — перевернуть</span>
-          </span>
-          <span class="face back">
-            <span class="fsmall">${esc(c.front)}</span>
-            <span class="ftext">${esc(c.back)}</span>
-          </span>
-        </button>
-      </div>
-      <div class="rate" id="rate">
-        <button class="btn btn-sun show-btn" id="showBtn">Показать ответ</button>
-      </div>
-      <div class="kbd">Пробел — перевернуть, <kbd>1</kbd>–<kbd>4</kbd> — оценка</div>`;
-    $("#flash").onclick = flip;
-    $("#showBtn").onclick = flip;
+      <div class="stack3"><i aria-hidden="true"></i><i aria-hidden="true"></i>
+        <div class="drag3" id="drag"><span class="yes" aria-hidden="true">Помню</span><span class="no" aria-hidden="true">Не помню</span>
+        <button type="button" class="t white card3" id="flash" aria-live="polite">
+          <span class="c3-deck">${esc(c.deck)}</span>
+          <span class="c3-mid"><span class="num c3-word" data-noi18n>${esc(c.front)}</span><span class="c3-back" id="c3Back" data-noi18n></span></span>
+          <span class="c3-tip" id="c3Tip">Нажми, чтобы увидеть ответ</span>
+        </button></div></div>
+      <div class="grades3" id="rate">${GRADES.map((g, i) => `<button type="button" class="${g.cls}" data-g="${i}" disabled><b>${g.name}</b><span>${Cards.human(Cards.schedule(c, i).wait)}</span></button>`).join("")}</div>
+      <p class="soft fine keys">Пробел — показать ответ, клавиши 1–4 — оценка</p>`;
+    $("#flash").onclick = () => { if (!$("#flash")._drag) flip(); };
+    bindSwipe($("#drag"), c);
   }
 
   function flip() {
     const f = $("#flash");
     if (!f || f.classList.contains("flipped")) return;
-    f.classList.add("flipped");
     const c = Cards.load().find((x) => x.id === review.queue[0]);
-    $("#rate").innerHTML = GRADES.map((g, i) => {
-      const next = Cards.schedule(c, i);
-      return `<button class="grade ${g.cls}" data-g="${i}"><b>${g.name}</b><span>${Cards.human(next.wait)}</span></button>`;
-    }).join("");
-    $$("#rate .grade").forEach((b) => b.onclick = () => rateCard(c, +b.dataset.g));
+    f.classList.add("flipped");
+    $("#c3Back").textContent = c.back;
+    $("#c3Tip").textContent = "Помнишь? Смахни вправо. Нет — влево";
+    $$("#rate button").forEach((b) => { b.disabled = false; b.onclick = () => rateCard(c, +b.dataset.g); });
+  }
+
+  /** После ответа карточку можно смахнуть: вправо — «Помню», влево — «Не помню». */
+  function bindSwipe(box, c) {
+    const card = $("#flash");
+    let x0 = null, dx = 0;
+    const done = () => {
+      if (x0 === null) return;
+      x0 = null; card._drag = Math.abs(dx) > 8;
+      setTimeout(() => { card._drag = false; }, 0);
+      box.classList.remove("move", "r", "l");
+      if (Math.abs(dx) > 110) { box.style.transform = `translateX(${dx > 0 ? 120 : -120}%) rotate(${dx > 0 ? 12 : -12}deg)`; rateCard(c, dx > 0 ? 2 : 0); }
+      else box.style.transform = "";
+      dx = 0;
+    };
+    box.addEventListener("pointerdown", (e) => { if (!e.button && card.classList.contains("flipped")) { x0 = e.clientX; dx = 0; } });
+    box.addEventListener("pointermove", (e) => {
+      if (x0 === null) return;
+      dx = e.clientX - x0;
+      if (Math.abs(dx) < 8) return;
+      if (!box.classList.contains("move")) { box.classList.add("move"); box.setPointerCapture(e.pointerId); }
+      box.classList.toggle("r", dx > 40); box.classList.toggle("l", dx < -40);
+      box.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`;
+    });
+    box.addEventListener("pointerup", done);
+    box.addEventListener("pointercancel", done);
   }
 
   function rateCard(c, g) {
+    if (!review || review.queue[0] !== c.id || review.busy) return;
+    review.busy = true;                          // второе нажатие по той же карточке не считаем
     Cards.rate(c.id, g);
     const res = Game.cardReviewed(pet, g);
     review.queue.shift();
     review.done += 1;
-    if (g === 0) review.queue.push(c.id);       // не вспомнила — покажем ещё раз в конце
+    if (g === 0) review.queue.push(c.id);       // не вспомнилось — покажем ещё раз в конце
     else review.good += 1;
-    const box = $("#cardPet");
-    if (g === 0) { setPose(box, "sad", 1600); bump(box, "shake"); $("#cardSay").textContent = "Ничего, покажу её ещё раз чуть позже."; }
-    else { setPose(box, g === 3 ? "happy" : "eat", 1600); bump(box, "jump"); $("#cardSay").textContent = g === 3 ? "Легко! Покажу её нескоро." : "Отлично, запомнили!"; }
     if (res.levelUp) { confetti(); toast(`Новый уровень ${Game.level(pet)}!`, "★"); }
-    $("#rDone").textContent = review.done;
-    $("#rGood").textContent = review.good;
-    $("#rFood").textContent = pet.food;
     updateHeader("cards");
-    setTimeout(showCard, 380);
+    setTimeout(() => { if (review) { review.busy = false; showCard(); } }, 260);
   }
 
   function finishReview() {
     const next = Cards.load().filter((c) => !review.deck || c.deck === review.deck).sort((a, b) => a.due - b.due)[0];
-    setPose($("#cardPet"), "proud");
-    $("#cardSay").textContent = "Мы молодцы! Мозг скажет спасибо.";
-    $("#rBody").innerHTML = `<div class="empty q-in" style="border-style:solid">
-        <div style="font-size:44px;font-weight:500;letter-spacing:-.04em;color:var(--ink)">Готово!</div>
-        Повторено карточек: <b>${review.done}</b>, вспомнила сразу: <b>${review.good}</b>.<br>
-        ${next ? `Следующее повторение — ${Cards.whenText(next)}.` : ""}
-        <div class="row" style="justify-content:center;margin-top:18px"><a class="btn" href="#/cards">К колодам</a></div>
-      </div>`;
+    $("#rBody").innerHTML = `<section class="t hero3 plain fin">
+        <div class="pet-win">${petPic("proud", "breathe")}</div>
+        <div class="h3-text"><span class="kicker">Готово</span><h2 class="big">Повторено: ${review.done}</h2>
+          <a class="btn" href="#/cards">К колодам</a>
+          <span class="kicker">Сразу вспомнилось: ${review.good}${next ? `. Следующий повтор: ${Cards.whenText(next)}` : ""}</span></div>
+      </section>`;
     confetti();
     review = null;
   }
@@ -1364,41 +1164,50 @@
     updateHeader("ielts");
   }
 
+  /** Верх страницы экзамена: переключатель SAT®/IELTS®, питомец и примерный балл. */
+  function examTop(kind, title, go, score) {
+    return `${pageTop("Экзамены", "Тренировка в формате экзамена")}
+      <div class="bento exam3">
+        <section class="t hero3 s8">
+          <div class="pet-win">${petPic("read", "breathe", kind === "sat" ? "satPet" : "")}</div>
+          <div class="h3-text">
+            <div class="pms"><a class="pm ${kind === "sat" ? "on" : ""}" href="#/sat">SAT®</a><a class="pm ${kind === "ielts" ? "on" : ""}" href="#/ielts">IELTS®</a></div>
+            <h2 class="big">${title}</h2>
+            <button class="btn" id="exGo">${go}</button>
+          </div>
+        </section>
+        <section class="t pale s4 score3">${score}</section>
+      </div>`;
+  }
+  const toWork = (id) => window.scrollTo({ top: $(id).getBoundingClientRect().top + window.scrollY - (window.innerWidth < 761 ? 84 : 24), behavior: "smooth" });
+
+  const ieltsScore = (best) => `${best ? `<b class="num huge">${best.overall}</b><div class="parts3"><span>L <b>${best.l}</b></span><span>R <b>${best.r}</b></span>${best.w ? `<span>W <b>${best.w}</b></span>` : ""}${best.s ? `<span>S <b>${best.s}</b></span>` : ""}</div>` : `<p class="soft">Появится после пробного экзамена. Он идёт около 2,5 часов.</p>`}`;
   function ieltsPage() {
-    const d = ieltsData();
+    const d = ieltsData(), best = d.mock;
+    const n = (...p) => d.done.filter((x) => p.some((y) => x.startsWith(y))).length;
+    const skills = [["listening", "Listening", "Аудио и вопросы", n("L")], ["reading", "Reading", "Тексты и вопросы", n("R")], ["writing", "Writing", "Эссе и письма", n("w:")], ["speaking", "Speaking", "Ответы голосом", n("s1:", "s2:", "s3:", "sai:")]];
     view.innerHTML = `
-      <section class="page-head reveal">
-        <div>
-          <span class="eyebrow" style="--i:0">Экзамен IELTS®</span>
-          <h1 style="--i:1">Тренировка к экзамену IELTS®</h1>
-          <p style="--i:2">Все четыре части экзамена: Listening, Reading, Speaking и Writing. Задания в формате, похожем на экзамен IELTS®,
-            проверка ответов, примерный band и образцы ответов уровня 8–9.</p>
-        </div>
-        ${petBox("focus")}
-      </section>
-      <div class="ielts-tabs">
-        <div class="modes light" id="ieltsTabs">
-          ${[["listening", "Listening"], ["reading", "Reading"], ["speaking", "Speaking"], ["writing", "Writing"], ["models", "Образцы"], ["mock", "Пробный экзамен"]]
-            .map(([k, n]) => `<button data-tab="${k}" class="${ielts.tab === k ? "sel" : ""}">${n}</button>`).join("")}
-        </div>
-        <span class="muted">Выполнено заданий: <b>${d.done.length}</b> · эссе сохранено: <b>${d.essays.length}</b></span>
-      </div>
-      <section class="quiz" style="margin-top:18px">
-        <div class="quiz-card" id="ieltsMain"></div>
-        <aside class="quiz-side">
-          ${ieltsSide()}
-        </aside>
-      </section>`;
-    $$("#ieltsTabs button").forEach((b) => b.onclick = () => { ielts.tab = b.dataset.tab; ieltsPage(); });
+      ${examTop("ielts", "Тренировка к&nbsp;IELTS®", "Решать", `<h2>Примерный балл</h2>
+          <div class="stack-s" id="ieltsScore">${ieltsScore(best)}</div>
+          <button class="btn btn-soft" data-tab="mock">Пробный экзамен</button>`)}
+      <div class="bento skills3">${skills.map(([k, name, text, c]) => `<button type="button" class="t s3 skill ${ielts.tab === k ? "latte" : "white"}" data-tab="${k}" aria-pressed="${ielts.tab === k}">
+          <b data-noi18n>${name}</b><span class="soft">${text}</span><span class="subj-n"><b class="num">${c}</b><span>выполнено</span></span></button>`).join("")}</div>
+      <div class="tabs work-tabs" id="ieltsTabs"><button class="tab ${ielts.tab === "mock" ? "on" : ""}" data-tab="mock">Пробный экзамен</button><button class="tab ${ielts.tab === "models" ? "on" : ""}" data-tab="models">Образцы ответов</button></div>
+      <div class="bento work3">
+        <section class="t white s8 work" id="ieltsMain"></section>
+        <aside class="s4 stack work-side">${ieltsSide()}</aside>
+      </div>`;
+    $$("[data-tab]").forEach((b) => b.onclick = () => { ielts.tab = b.dataset.tab; const y = window.scrollY; ieltsPage(); window.scrollTo(0, y); toWork(".work3"); });
+    $("#exGo").onclick = () => { if (ielts.tab === "mock" || ielts.tab === "models") { ielts.tab = "listening"; ieltsPage(); } toWork(".work3"); };
     ({ listening: listeningView, reading: readingView, speaking: speakingView, writing: writingView, models: modelsView, mock: mockView })[ielts.tab]();
   }
 
   /** Правая колонка IELTS: критерии и советы для текущей вкладки. */
   function ieltsSide() {
-    const official = `<div class="card white"><b>Об этих заданиях</b>
-      <span class="hint">Это собственные тренировочные задания Bilim Buddy в формате, похожем на экзамен IELTS®. Настоящих экзаменационных вопросов здесь нет, поэтому результат — примерный.</span></div>`;
+    const official = `<div class="t white"><h2>Об этих заданиях</h2>
+      <p class="soft fine">Это собственные тренировочные задания Bilim Buddy в формате, похожем на экзамен IELTS®. Настоящих экзаменационных вопросов здесь нет, поэтому результат — примерный.</p></div>`;
     if (ielts.tab === "mock") return `
-          <div class="card white"><b>Советы на экзамен</b>
+          <div class="t pale"><h2>Советы на экзамен</h2>
             <ul class="side-list">
               <li>Перед каждой частью Listening быстро прочитай вопросы и подчеркни ключевые слова.</li>
               <li>В Reading не застревай на одном вопросе: пропусти и вернись в конце.</li>
@@ -1406,18 +1215,16 @@
               <li>В Writing оставь 5 минут, чтобы перечитать эссе и исправить ошибки.</li>
             </ul></div>${official}`;
     if (ielts.tab === "speaking" || ielts.tab === "writing") return `
-          <div class="card white">
-            <b>Как оценивают ${ielts.tab === "speaking" ? "Speaking" : "Writing"}</b>
+          <div class="t pale"><h2>Как оценивают ${ielts.tab === "speaking" ? "Speaking" : "Writing"}</h2>
             <div class="crit">${IELTS.CRITERIA[ielts.tab].map(([n, t]) => `<label><input type="checkbox"><span><b>${n}</b>${t}</span></label>`).join("")}</div>
-            <span class="hint">Отмечай, что получилось — это самопроверка. Оценивают по шкале band 0–9.</span>
+            <p class="soft fine">Отмечай, что получилось — это самопроверка. Оценивают по шкале band 0–9.</p>
           </div>
-          <div class="card white ai-soon">
-            <b>Проверка ИИ-учителем</b>
-            <span class="hint">${ielts.tab === "writing" ? "Под текстом есть кнопка «Проверить ИИ»: ИИ примерно оценит работу по 4 критериям и покажет ошибки."
-              : "Есть вопрос по ответу или лексике? Спроси на странице «ИИ-учитель»."}</span>
+          <div class="t white"><h2>Проверка ИИ-учителем</h2>
+            <p class="soft fine">${ielts.tab === "writing" ? "Под текстом есть кнопка «Проверить ИИ»: ИИ примерно оценит работу по 4 критериям и покажет ошибки."
+              : "Есть вопрос по ответу или лексике? Спроси на странице «ИИ-учитель»."}</p>
           </div>`;
     if (ielts.tab === "listening") return `
-          <div class="card white"><b>Как устроен Listening</b>
+          <div class="t pale"><h2>Как устроен Listening</h2>
             <ul class="side-list">
               <li>4 части, 40 вопросов, около 30 минут.</li>
               <li><b>Part 1–2</b> — бытовые темы, <b>Part 3–4</b> — учёба и лекция.</li>
@@ -1425,10 +1232,10 @@
               <li>Следи за лимитом слов: «ONE WORD AND/OR A NUMBER».</li>
               <li>Орфография важна: ошибка в слове = неверный ответ.</li>
             </ul>
-            <span class="hint">Записи озвучены синтезированными голосами: темп и формат близки к экзамену.</span>
+            <p class="soft fine">Записи озвучены синтезированными голосами: темп и формат близки к экзамену.</p>
           </div>${official}`;
     if (ielts.tab === "reading") return `
-          <div class="card white"><b>Как устроен Reading</b>
+          <div class="t pale"><h2>Как устроен Reading</h2>
             <ul class="side-list">
               <li>3 текста, 40 вопросов, 60 минут — по 20 минут на текст.</li>
               <li>Сначала пробеги текст глазами за 2–3 минуты, потом читай вопросы.</li>
@@ -1437,7 +1244,7 @@
             </ul>
           </div>${official}`;
     return `
-          <div class="card white"><b>Как пользоваться образцами</b>
+          <div class="t pale"><h2>Как пользоваться образцами</h2>
             <ul class="side-list">
               <li>Сначала напиши или скажи свой ответ, потом сравни с образцом.</li>
               <li>Выпиши 5–10 фраз, которых у тебя не было, и используй их в следующих ответах.</li>
@@ -1701,7 +1508,7 @@
       const best = ieltsData().mock;
       box.innerHTML = `
         <div class="q-in"><div class="q-num">Тренировочный тест к экзамену IELTS®</div>
-          <h2 class="q-text">Как настоящий экзамен — от начала до конца</h2></div>
+          <h2 class="big">Как настоящий экзамен — от начала до конца</h2></div>
         <ol class="mock-steps">
           <li><b>Listening · ~30 минут.</b> Все 4 части подряд, 40 вопросов. Запись звучит один раз, паузы нет.</li>
           <li><b>Reading · 60 минут.</b> Три текста, 40 вопросов. Когда время кончится, ответы сдадутся сами.</li>
@@ -1833,14 +1640,14 @@
   function captureAnswer(el, cb, maxSec = 0) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const choose = () => {
-      el.innerHTML = `<div class="row">${SR ? `<button class="btn btn-sun" id="cGo">🎙 Ответить голосом</button>` : ""}
-        <button class="btn ${SR ? "btn-ghost" : "btn-sun"}" id="cType">⌨ Написать ответ</button></div>`;
+      el.innerHTML = `<div class="row">${SR ? `<button class="btn btn-sun" id="cGo">Ответить голосом</button>` : ""}
+        <button class="btn ${SR ? "btn-ghost" : "btn-sun"}" id="cType">Написать ответ</button></div>`;
       if ($("#cGo")) $("#cGo").onclick = listen;
       $("#cType").onclick = () => review("", 0, 0, true);
     };
     const listen = () => {
       let finalText = "", t0 = Date.now(), last = Date.now(), pauses = 0, active = true, timer = null;
-      el.innerHTML = `<div class="sp-head"><b>🎙 Говори по-английски…</b><span class="muted" id="cTime">0:00</span></div>
+      el.innerHTML = `<div class="sp-head"><b>Говори по-английски…</b><span class="muted" id="cTime">0:00</span></div>
         <div class="sp-live" id="cLive"><span class="muted">Начни говорить — текст появится здесь.</span></div>
         <div class="row"><button class="btn btn-sun" id="cStop">■ Закончить ответ</button></div>`;
       const r = new SR();
@@ -1879,7 +1686,7 @@
     const review = (text, seconds, pauses, typed) => {
       el.innerHTML = `${typed ? `<p class="hint">Напиши ответ так, как сказал(а) бы его вслух.</p>` : `<p class="hint">Проверь, что распознал сайт: поправь слова, которые распознаны неправильно.</p>`}
         <textarea class="input sp-text" id="cText" rows="5" placeholder="I'd say that…">${esc(text)}</textarea>
-        <div class="row"><button class="btn btn-sun" id="cNext">Ответ готов <span class="arr">${I.arrow}</span></button>${SR ? `<button class="btn btn-ghost" id="cAgain">🎙 Заново</button>` : ""}</div>`;
+        <div class="row"><button class="btn btn-sun" id="cNext">Ответ готов <span class="arr">${I.arrow}</span></button>${SR ? `<button class="btn btn-ghost" id="cAgain">Заново</button>` : ""}</div>`;
       if ($("#cAgain")) $("#cAgain").onclick = listen;
       $("#cNext").onclick = () => {
         const t = $("#cText").value.trim();
@@ -1997,6 +1804,7 @@
       confetti();
       toast("Пробный экзамен пройден! +40 XP и 20 монет", "★");
       updateHeader("ielts");
+      if ($("#ieltsScore")) $("#ieltsScore").innerHTML = ieltsScore(d.mock);
     }
   }
 
@@ -2161,11 +1969,11 @@
     cleanup.push(stopRecognition);
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const start = () => {
-      box.innerHTML = `<div class="sp-head"><b>✦ Ответь — ИИ примерно оценит</b>
+      box.innerHTML = `<div class="sp-head"><b>Ответь — ИИ примерно оценит</b>
           <span class="muted">Беглость, словарный запас и грамматика по критериям IELTS®. Произношение по тексту не оценивается.</span></div>
         <div class="row">
-          ${SR ? `<button class="btn btn-sun" id="spGo">🎙 Ответить голосом</button>` : ""}
-          <button class="btn ${SR ? "btn-ghost" : "btn-sun"}" id="spType">⌨ Написать ответ</button>
+          ${SR ? `<button class="btn btn-sun" id="spGo">Ответить голосом</button>` : ""}
+          <button class="btn ${SR ? "btn-ghost" : "btn-sun"}" id="spType">Написать ответ</button>
           ${SR ? `<select class="input sp-accent" id="spLang" title="Какой английский лучше понимает распознавание"><option value="en-GB">British</option><option value="en-US">American</option><option value="en-IN">Indian</option><option value="en-AU">Australian</option></select>` : ""}
         </div>
         ${SR ? "" : `<p class="hint">Этот браузер не умеет превращать речь в текст. Открой сайт в Chrome или Edge — или напиши ответ, как сказал бы его вслух.</p>`}`;
@@ -2176,7 +1984,7 @@
     // слушаем: текст появляется прямо во время речи
     const listen = () => {
       let finalText = "", t0 = Date.now(), last = Date.now(), pauses = 0, active = true;
-      box.innerHTML = `<div class="sp-head"><b>🎙 Говори по-английски…</b><span class="muted" id="spTime">0:00</span></div>
+      box.innerHTML = `<div class="sp-head"><b>Говори по-английски…</b><span class="muted" id="spTime">0:00</span></div>
         <div class="sp-live" id="spLive"><span class="muted">Начни говорить — текст появится здесь.</span></div>
         <div class="row"><button class="btn btn-sun" id="spStop">■ Закончить ответ</button><button class="btn btn-ghost" id="spCancel">Отмена</button></div>`;
       const r = new SR();
@@ -2215,11 +2023,11 @@
     // проверить и поправить расшифровку, потом отправить
     const edit = (text, seconds, pauses, typed) => {
       const words = (text.match(/\S+/g) || []).length;
-      box.innerHTML = `<div class="sp-head"><b>${typed ? "⌨ Напиши ответ так, как сказал(а) бы его вслух" : "Проверь, что распознал сайт"}</b>
+      box.innerHTML = `<div class="sp-head"><b>${typed ? "Напиши ответ так, как сказал(а) бы его вслух" : "Проверь, что распознал сайт"}</b>
           ${typed ? "" : `<span class="muted">${words} слов · ${seconds} сек · ${seconds ? Math.round(words / seconds * 60) : 0} слов/мин${pauses ? ` · долгих пауз: ${pauses}` : ""}</span>`}</div>
         ${typed ? "" : `<p class="hint">${words ? "Если какое-то слово распознано неправильно — поправь его. Если неправильно распознано много слов, это подсказка: их стоит произносить чётче и медленнее." : "Сайт ничего не расслышал. Проверь микрофон, говори чуть громче — или напиши ответ текстом."}</p>`}
         <textarea class="input sp-text" id="spText" rows="6" placeholder="I'd say that…">${esc(text)}</textarea>
-        <div class="row"><button class="btn btn-sun" id="spCheck">✦ Оценить ответ</button>${SR ? `<button class="btn btn-ghost" id="spAgain">🎙 Ответить заново</button>` : ""}</div>
+        <div class="row"><button class="btn btn-sun" id="spCheck">Оценить ответ</button>${SR ? `<button class="btn btn-ghost" id="spAgain">Ответить заново</button>` : ""}</div>
         <div id="spOut"></div>`;
       if ($("#spAgain")) $("#spAgain").onclick = listen;
       $("#spCheck").onclick = async () => {
@@ -2341,7 +2149,7 @@
       <div class="row" style="margin-top:14px">
         <button class="btn btn-sun" id="wSubmit">Сдать работу</button>
         <button class="btn btn-ghost" id="wDraft">Сохранить черновик</button>
-        <button class="btn btn-ghost" id="wAI">✦ Проверить ИИ</button>
+        <button class="btn btn-ghost" id="wAI">Проверить ИИ</button>
       </div>
       <div id="aiOut"></div>
       ${d.essays.length ? `<div class="essays"><b>Мои работы</b>${d.essays.slice().reverse().map((e) => `
@@ -2425,10 +2233,10 @@
   let accMode = "login";
 
   function serverMissing(what) {
-    return `<div class="card white notice">
-      <h3>${what} работают через сервер</h3>
-      <p class="muted">Сейчас сайт открыт без сервера (адрес <code>${esc(location.host || "файл на компьютере")}</code>).
-        Если сервер уже запущен, просто открой <a href="http://localhost:8000" style="color:var(--violet);font-weight:600">http://localhost:8000</a>. Если нет:</p>
+    return `<div class="t white notice3">
+      <h2 class="big">${what} работают через сервер</h2>
+      <p class="soft">Сейчас сайт открыт без сервера (адрес <code>${esc(location.host || "файл на компьютере")}</code>).
+        Если сервер уже запущен, просто открой <a href="http://localhost:8000">http://localhost:8000</a>. Если нет:</p>
       <ol class="steps">
         <li>Открой папку <code>pet-teacher</code> и дважды кликни <code>run.bat</code>.</li>
         <li>Сайт откроется по адресу <code>http://localhost:8000</code> — пользуйся им.</li>
@@ -2447,11 +2255,13 @@
 
   async function accountPage() {
     if (accMode === "register" && !pet && !Api.auth()) accMode = "login";
-    view.innerHTML = `<section class="page-head reveal"><div>
-        <span class="eyebrow" style="--i:0">Аккаунт</span>
-        <h1 style="--i:1">${Api.auth() ? "Твой аккаунт" : "Вход"}</h1>
-        <p style="--i:2">С аккаунтом прогресс хранится на сервере: питомец, карточки, вопросы и эссе не потеряются и откроются на другом компьютере.</p>
-      </div>${petBox("happy")}</section><div id="accBody" style="margin-top:24px"></div>`;
+    const reg = accMode === "register";
+    view.innerHTML = `
+      ${pageTop(Api.auth() ? "Твой аккаунт" : reg ? "Регистрация" : "Вход", "Питомец, карточки и прогресс откроются на любом устройстве")}
+      <div class="bento acc3">
+        <section class="t hero3 s5 acc-pet"><div class="glow"></div><h2 class="big">${Api.auth() ? "Всё сохранено" : pet ? `${esc(pet.name)} ждёт тебя` : "С возвращением"}</h2>${petPic(Api.auth() ? "happy" : "idle", "breathe")}</section>
+        <div class="s7 stack" id="accBody"></div>
+      </div>`;
     const h = Api.health() || await Api.checkServer();
     const body = $("#accBody");
     if (!body) return;
@@ -2460,19 +2270,20 @@
     if (a) {
       let left = "", admin = false;
       try { const me = await Api.req("GET", "/api/me"); left = me.ai_left; admin = me.is_admin; } catch (e) { /* сессия устарела */ }
+      if (!$("#accBody")) return;
       if (!Api.auth()) { accountPage(); return; }
-      body.innerHTML = `<div class="card white acc-card">
+      body.innerHTML = `<section class="t white acc-me">
           <div class="acc-ava">${esc(a.username[0].toUpperCase())}</div>
-          <div class="acc-info"><h3>${esc(a.username)}</h3>
-            <p class="muted">Прогресс сохраняется на сервере автоматически каждые 10 секунд.
-              ${Api.lastSync() ? `Последняя синхронизация: ${new Date(Api.lastSync()).toLocaleTimeString("ru-RU")}.` : ""}</p>
-            <p class="muted">ИИ-учитель: ${h.ai ? `подключён, сегодня осталось вопросов: <b>${left}</b>` : "пока не подключён"}</p></div>
-          <div class="row">${admin ? `<a class="btn btn-sun" href="#/admin">Статистика сайта</a>` : ""}<button class="btn btn-ghost" id="syncNow">Синхронизировать</button><a class="btn btn-ghost" href="#/new">Новый питомец</a><button class="btn" id="logout">Выйти</button></div>
-        </div>
-        <details class="card danger-zone"><summary>Удалить аккаунт</summary>
-          <p class="muted">Аккаунт и весь прогресс на сервере будут стёрты навсегда. Отменить это нельзя.</p>
+          <div><h2 class="big" data-noi18n>${esc(a.username)}</h2>
+            <p class="soft">Прогресс сохраняется на сервере автоматически каждые 10 секунд.
+              ${Api.lastSync() ? `Последняя синхронизация: ${new Date(Api.lastSync()).toLocaleTimeString("ru-RU")}.` : ""}</p></div>
+        </section>
+        <section class="t pale"><h2>ИИ-учитель</h2><p class="rest-p">${h.ai ? `Сегодня осталось вопросов: <b>${left}</b>` : "Пока не подключён"}</p></section>
+        <section class="t white"><div class="row acc-btns"><button class="btn" id="syncNow">Сохранить сейчас</button>${admin ? `<a class="btn btn-soft" href="#/admin">Статистика сайта</a>` : ""}<a class="btn btn-soft" href="#/setup">Мои цели</a><a class="btn btn-soft" href="#/new">Новый питомец</a><button class="btn btn-soft" id="logout">Выйти</button></div></section>
+        <details class="t white danger3"><summary>Удалить аккаунт</summary>
+          <p class="soft">Аккаунт и весь прогресс на сервере будут стёрты навсегда. Отменить это нельзя.</p>
           <form class="row" id="delForm"><input type="text" name="username" autocomplete="username" value="${esc(a.username)}" hidden>
-            <input class="input" type="password" id="delPass" placeholder="Пароль для подтверждения" autocomplete="off" required>
+            <input class="input" type="password" id="delPass" aria-label="Пароль для подтверждения" placeholder="Пароль для подтверждения" autocomplete="off" required>
             <button class="btn btn-danger" id="delBtn">Удалить навсегда</button>
             <button class="btn btn-ghost" type="button" id="delNo" hidden>Отмена</button></form>
           <p class="auth-err" id="delErr" role="alert"></p>
@@ -2512,19 +2323,19 @@
       };
       return;
     }
-    body.innerHTML = `<form class="card white auth-form" id="authForm" autocomplete="on">
-        <div class="modes light" id="accTabs">
-          <button type="button" data-m="login" class="${accMode === "login" ? "sel" : ""}">Вход</button>
-          <button type="button" data-m="register" class="${accMode === "register" ? "sel" : ""}">Регистрация</button>
+    body.innerHTML = `<form class="t white auth3" id="authForm" autocomplete="on">
+        <div class="seg3" id="accTabs">
+          <button type="button" data-m="login" class="${reg ? "" : "on"}">Вход</button>
+          <button type="button" data-m="register" class="${reg ? "on" : ""}">Регистрация</button>
         </div>
-        <div class="field"><label for="aUser">Логин</label><input class="input" id="aUser" autocomplete="username" required minlength="3" maxlength="24" placeholder="aisha"></div>
-        <div class="field"><label for="aPass">Пароль</label><input class="input" id="aPass" type="password" autocomplete="${accMode === "login" ? "current-password" : "new-password"}" required minlength="6" placeholder="минимум 6 символов"></div>
-        ${accMode === "register" ? `<label class="age-ok"><input type="checkbox" id="aAge" required><span>Мне есть 18 лет или родитель (опекун) разрешил мне пользоваться сайтом и ИИ-учителем.</span></label>
-          <a class="hint age-link" href="#/privacy">Конфиденциальность</a>` : ""}
-        <div class="auth-err" id="aErr"></div>
-        <button class="btn btn-sun">${accMode === "login" ? "Войти" : "Создать аккаунт"}</button>
-        <span class="hint">${accMode === "register" ? "Текущий прогресс в этом браузере перенесётся в новый аккаунт." : "Если в аккаунте уже есть прогресс, он загрузится на этот компьютер."}
-          Пароль хранится на сервере только в зашифрованном виде.</span>
+        <div class="field"><label for="aUser">Логин</label><input class="input" id="aUser" autocomplete="username" required minlength="3" maxlength="24"></div>
+        <div class="field"><label for="aPass">Пароль</label><input class="input" id="aPass" type="password" autocomplete="${reg ? "new-password" : "current-password"}" required minlength="6" placeholder="минимум 6 символов"></div>
+        ${reg ? `<label class="age-ok"><input type="checkbox" id="aAge" required><span>Мне есть 18 лет или родитель (опекун) разрешил мне пользоваться сайтом и ИИ-учителем.</span></label>
+          <a class="age-link" href="#/privacy">Конфиденциальность</a>` : ""}
+        <div class="auth-err" id="aErr" role="alert"></div>
+        <button class="btn">${reg ? "Создать аккаунт" : "Войти"}</button>
+        <p class="soft fine">${reg ? "Текущий прогресс в этом браузере перенесётся в новый аккаунт." : "Если в аккаунте уже есть прогресс, он загрузится на этот компьютер."}
+          Пароль хранится на сервере только в зашифрованном виде.</p>
       </form>`;
     $$("#accTabs button").forEach((b) => b.onclick = () => { if (b.dataset.m === "register" && !pet) return startRegister(); accMode = b.dataset.m; accountPage(); });
     $("#authForm").onsubmit = async (e) => {
@@ -2612,24 +2423,22 @@
   async function tutorPage() {
     const chat = Game.readJSON(KEY_CHAT, []);
     view.innerHTML = `
-      <section class="quiz">
-        <div class="quiz-card chat-card">
-          <div class="quiz-top"><span class="chip plum">ИИ-учитель</span><span class="chip" id="aiLeft"></span><span class="sp"></span>
-            ${chat.length ? `<button class="btn btn-ghost btn-sm" id="clearChat">Новый разговор</button>` : ""}</div>
+      ${pageTop("Учитель", "Подсказывает шаг, а решаешь ты")}
+      <div class="bento tutor3">
+        <div class="s4 stack">
+          <section class="t latte desk"><h2 class="big" id="tutorSay" aria-live="polite">Спроси об учёбе</h2>${petPic("focus", "", "tutorPet")}</section>
+          <section class="t white quick3"><h2>С чего начать</h2><div class="rows">${QUICK.map((q) => `<button type="button" class="row-item quick-q" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div></section>
+        </div>
+        <section class="t white s8 chat3">
+          <div class="t-head"><span class="soft" id="aiLeft"></span>${chat.length ? `<button class="btn btn-soft btn-sm" id="clearChat">Новый разговор</button>` : ""}</div>
           <div class="chat" id="chat"></div>
           <form class="chat-input" id="chatForm">
-            <textarea class="input" id="chatIn" rows="1" placeholder="Спроси что угодно по учёбе…" title="Enter — отправить, Shift+Enter — новая строка"></textarea>
-            <button class="btn btn-sun" id="chatSend">Спросить</button>
+            <textarea class="input" id="chatIn" rows="1" aria-label="Сообщение учителю" placeholder="Напиши вопрос" title="Enter — отправить, Shift+Enter — новая строка"></textarea>
+            <button class="btn" id="chatSend">Отправить</button>
           </form>
-          <p class="hint ai-note">Отвечает ИИ, он может ошибаться: важное проверяй. Не пиши личные данные. Если тебе нет 18, занимайся с разрешения родителей.</p>
-        </div>
-        <aside class="quiz-side">
-          <div class="side-pet">${petBox("read", "", "tutorPet")}
-            <div class="bubble" id="tutorSay">Я вижу твой прогресс и могу объяснить любую тему.</div></div>
-          <div class="card white quick"><b>Быстрые вопросы</b>
-            ${QUICK.map((q) => `<button class="quick-q" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>
-        </aside>
-      </section>`;
+          <p class="soft fine ai-note">Отвечает ИИ, он может ошибаться: важное проверяй. Не пиши личные данные. Если тебе нет 18, занимайся с разрешения родителей.</p>
+        </section>
+      </div>`;
     const h = Api.health() || await Api.checkServer();
     if (!$("#chat")) return;
     if (!h.ok) { $("#chat").innerHTML = serverMissing("Аккаунты и ИИ-учитель"); disableChat(); return; }
@@ -2655,7 +2464,7 @@
     const box = $("#chat");
     if (!box) return;
     box.innerHTML = chat.length ? chat.map((m) => `<div class="msg ${m.role}">${m.role === "user" ? `<p>${esc(m.content).replace(/\n/g, "<br>")}</p>` : md(m.content)}</div>`).join("")
-      : `<div class="chat-hello">${petBox("happy")}<p>Привет! Я ${esc(pet.name)}, твой учитель. Спроси меня о любой теме, попроси объяснить ошибку или составить план.</p></div>`;
+      : `<div class="msg assistant" data-hello><p>Привет! Я ${esc(pet.name)}, твой учитель. Спроси меня о любой теме, попроси объяснить ошибку или составить план.</p></div>`;
     box.scrollTop = box.scrollHeight;
   }
 
@@ -2681,11 +2490,11 @@
       if ($("#aiLeft")) $("#aiLeft").textContent = `осталось сегодня: ${r.ai_left}`;
       const calm = r.kind === "crisis" || r.kind === "abuse";     // грубость или тяжёлое сообщение: питомец не радуется
       setPose($("#tutorPet"), calm ? "idle" : "happy", 2500);
-      if ($("#tutorSay")) $("#tutorSay").textContent = r.kind === "crisis" ? "Я рядом." : calm ? "Давай продолжим спокойно." : "Надеюсь, стало понятнее! Спрашивай ещё.";
+      if ($("#tutorSay")) $("#tutorSay").textContent = r.kind === "crisis" ? "Я рядом" : calm ? "Продолжим спокойно" : "Спрашивай ещё";
     } catch (e) {
       chat.push({ role: "assistant", content: "⚠ " + e.message });
       setPose($("#tutorPet"), "sad", 2500);
-      if ($("#tutorSay")) $("#tutorSay").textContent = "Что-то пошло не так…";
+      if ($("#tutorSay")) $("#tutorSay").textContent = "Что-то сломалось";
     }
     tutorBusy = false;
     renderChat(chat);
@@ -2731,24 +2540,21 @@
     ielts: "IELTS®", tutor: "ИИ-учитель", focus: "Фокус", my: "Мои вопросы", new: "Выбор питомца", account: "Аккаунт", admin: "Админ" };
 
   async function adminPage() {
-    view.innerHTML = `<section class="page-head reveal"><div>
-        <span class="eyebrow" style="--i:0">Админ</span>
-        <h1 style="--i:1">Статистика</h1>
-        <p style="--i:2">Кто зарегистрировался, кто возвращается и какими разделами пользуются. Видно только тебе.</p>
-      </div>${petBox("proud")}</section><div id="adm" style="margin-top:22px"><div class="empty">Загружаю…</div></div>`;
+    view.innerHTML = `${pageTop("Статистика", "Кто зарегистрировался, кто возвращается и какими разделами пользуются. Видно только тебе")}
+      <div id="adm"><div class="t white">Загружаю…</div></div>`;
     const h = Api.health() || await Api.checkServer();
     const box = $("#adm");
     if (!h.ok) { box.innerHTML = serverMissing("Статистика"); return; }
-    if (!Api.auth()) { box.innerHTML = `<div class="empty"><a href="#/account" style="color:var(--violet);font-weight:600">Войди в аккаунт</a> админа.</div>`; return; }
+    if (!Api.auth()) { box.innerHTML = `<div class="t white"><a href="#/account">Войди в аккаунт</a> админа.</div>`; return; }
     let d;
     try { d = await Api.req("GET", "/api/admin/stats"); } catch (e) {
-      box.innerHTML = `<div class="card white notice"><h3>Нет доступа</h3><p class="muted">${esc(e.message)}. Чтобы стать админом, добавь в <code>server/.env</code> строку
+      box.innerHTML = `<div class="t white notice3"><h2 class="big">Нет доступа</h2><p class="soft">${esc(e.message)}. Чтобы стать админом, добавь в <code>server/.env</code> строку
         <code>ADMIN_USERS=${esc(Api.auth().username)}</code> и перезапусти сервер.</p></div>`;
       return;
     }
     if (!$("#adm")) return;
     const s = d.summary;
-    const tile = (n, label, hint = "") => `<div class="num"><b>${n}</b><span>${label}${hint ? `<br><i>${hint}</i>` : ""}</span></div>`;
+    const tile = (n, label, hint = "") => `<div class="t pale s3 adm-n"><b class="num huge">${n}</b><span>${label}</span><span class="soft">${hint}</span></div>`;
     const maxDay = Math.max(1, ...d.daily.map((x) => Math.max(x.active, x.new, x.ai)));
     const maxRoute = Math.max(1, ...d.routes.map((r) => r.count));
     const fmtDay = (iso) => { const [, m, dd] = iso.split("-"); return `${dd}.${m}`; };
@@ -2758,34 +2564,31 @@
       return diff <= 0 ? "сегодня" : diff === 1 ? "вчера" : `${diff} ${plural(diff, "день", "дня", "дней")} назад`;
     };
     box.innerHTML = `
-      <div class="numbers adm-tiles">
+      <div class="bento">
         ${tile(s.users, "всего аккаунтов", `+${s.new_week} за неделю`)}
         ${tile(s.active_today, "заходили сегодня")}
         ${tile(s.active_week, "активны за 7 дней", s.users ? Math.round((s.active_week / s.users) * 100) + "% от всех" : "")}
         ${tile(s.ai_week, "вопросов ИИ за неделю", `${s.ai_today} сегодня · ${(s.tokens_week / 1000).toFixed(1)}k токенов`)}
-      </div>
-
-      <div class="card white" style="margin-top:14px">
-        <div class="list-head"><h3>Последние 14 дней</h3>
-          <div class="adm-legend"><span><i style="background:#7B61FF"></i>активные</span><span><i style="background:#FF7EB6"></i>новые</span><span><i style="background:#3CC8FF"></i>вопросы ИИ</span></div></div>
+      
+      <div class="t white s12">
+        <div class="t-head"><h2>Последние 14 дней</h2>
+          <div class="adm-legend"><span><i style="background:var(--brick)"></i>активные</span><span><i style="background:var(--mid)"></i>новые</span><span><i style="background:var(--adm3)"></i>вопросы ИИ</span></div></div>
         <div class="adm-chart">${d.daily.map((x) => `
           <div class="adm-day" title="${fmtDay(x.day)}: активных ${x.active}, новых ${x.new}, вопросов ИИ ${x.ai}">
             <div class="adm-bars">
-              <i style="height:${(x.active / maxDay) * 100}%;background:#7B61FF"></i>
-              <i style="height:${(x.new / maxDay) * 100}%;background:#FF7EB6"></i>
-              <i style="height:${(x.ai / maxDay) * 100}%;background:#3CC8FF"></i>
+              <i style="height:${(x.active / maxDay) * 100}%;background:var(--brick)"></i>
+              <i style="height:${(x.new / maxDay) * 100}%;background:var(--mid)"></i>
+              <i style="height:${(x.ai / maxDay) * 100}%;background:var(--adm3)"></i>
             </div><span>${fmtDay(x.day)}</span></div>`).join("")}</div>
       </div>
-
-      <div class="adm-grid">
-        <div class="card white">
-          <h3 class="adm-h">Популярные разделы <span class="muted">· 7 дней</span></h3>
+        <div class="t white s7">
+          <h2>Популярные разделы за 7 дней</h2>
           ${d.routes.length ? d.routes.map((r) => `<div class="adm-route"><span>${esc(ROUTE_NAMES[r.route] || r.route)}</span>
             <div class="adm-rbar"><i style="width:${(r.count / maxRoute) * 100}%"></i></div><b>${r.count}</b></div>`).join("")
             : `<p class="muted">Пока нет данных.</p>`}
         </div>
-        <div class="card white">
-          <h3 class="adm-h">Как читать</h3>
+        <div class="t pale s5">
+          <h2>Как читать</h2>
           <ul class="adm-help">
             <li><b>Активны за 7 дней</b> — главный показатель интереса. Если люди возвращаются сами, сайт им нужен.</li>
             <li><b>Дней активности</b> у пользователя: 1 — зашёл и ушёл, 5+ — постоянный ученик.</li>
@@ -2793,10 +2596,9 @@
             <li>Разделы считаются без имён: только сколько раз их открыли.</li>
           </ul>
         </div>
-      </div>
 
-      <div class="card white" style="margin-top:14px">
-        <div class="list-head"><h3>Пользователи</h3><span class="muted">${d.users.length}</span></div>
+      <div class="t white s12">
+        <div class="t-head"><h2>Пользователи</h2><span class="soft">${d.users.length}</span></div>
         <div class="adm-table">
           <div class="adm-row adm-th"><span>Логин</span><span>Питомец</span><span>Регистрация</span><span>Последний вход</span><span>Дней</span><span>Верных</span><span>ИИ</span></div>
           ${d.users.map((u) => `<div class="adm-row">
@@ -2809,7 +2611,8 @@
             <span>${u.ai}</span></div>`).join("") || `<p class="muted">Ещё никто не зарегистрировался.</p>`}
         </div>
       </div>
-      <div class="row" style="margin-top:14px"><button class="btn btn-ghost btn-sm" id="admReload">Обновить</button></div>`;
+      </div>
+      <div class="row adm-go"><button class="btn btn-soft" id="admReload">Обновить</button></div>`;
     $("#admReload").onclick = adminPage;
   }
 
@@ -2818,8 +2621,25 @@
   // ============================================================
   // черновик регистрации (пароль сюда не сохраняем)
   let wiz = { step: 1, s: null, user: "" };
-  /** Сейчас открыт выбор питомца (у новичка он вместо любой страницы, кроме входа и конфиденциальности). */
-  const onPick = () => !pet && !/^#\/(account|privacy)$/.test(location.hash);
+  /** Новичок сейчас на шагах регистрации: питомец → цели → предметы → аккаунт (адрес #/new). */
+  const onPick = () => !pet && location.hash === "#/new";
+
+  /** Лендинг: его видит новичок по любому адресу, кроме регистрации, входа и конфиденциальности. */
+  function landPage() {
+    document.body.classList.add("on-land");
+    document.body.classList.remove("np");
+    Landing.mount(view, {
+      auth: !!Api.auth(), animal: pick.animal,
+      onPet: (id) => (pick.animal = id),
+      onStart: (id) => { pick.animal = id; go("#/new"); },
+      onLogin: () => { accMode = "login"; go("#/account"); },
+    });
+  }
+
+  /** Верх шагов регистрации: сколько шагов пройдено, заголовок и пояснение. */
+  function wizTop(step, title, sub, total = Api.auth() || (Api.health() && !Api.health().ok) ? 3 : 4) {
+    return pageTop(title, sub).replace("<h1", `<div class="wiz3" role="progressbar" aria-valuemin="1" aria-valuemax="${total}" aria-valuenow="${step}" aria-label="Шаг ${step} из ${total}">${Array.from({ length: total }, (_, i) => `<i class="${i < step ? "on" : ""}"></i>`).join("")}</div><h1`);
+  }
 
   /** Шаги регистрации после выбора питомца: цели → предметы → аккаунт. */
   async function wizardPage() {
@@ -2831,28 +2651,29 @@
     if (wiz.step > total) wiz.step = total;
     if (!onPick()) return;
     const last = wiz.step === total;
-    const acc = `<form class="card white auth-form" id="wizForm" autocomplete="on">
+    const acc = `<form class="t white auth3" id="wizForm" autocomplete="on">
         <div class="field"><label for="aUser">Логин</label><input class="input" id="aUser" autocomplete="username" required minlength="3" maxlength="24" value="${esc(wiz.user)}"></div>
         <div class="field"><label for="aPass">Пароль</label><input class="input" id="aPass" type="password" autocomplete="new-password" required minlength="6" placeholder="минимум 6 символов"></div>
         <label class="age-ok"><input type="checkbox" id="aAge" required><span>Мне есть 18 лет или родитель (опекун) разрешил мне пользоваться сайтом и ИИ-учителем.</span></label>
-        <a class="hint age-link" href="#/privacy">Конфиденциальность</a>
+        <a class="age-link" href="#/privacy">Конфиденциальность</a>
         <div class="auth-err" id="aErr" role="alert"></div>
       </form>`;
-    const heads = { 2: ["Твои цели", "К чему готовимся?", "По твоим ответам питомец составит план на день."],
-      3: ["Предметы", "Что тебе интересно?", "Выбери сколько хочешь. Если пока не знаешь, можно оставить пустым."],
-      4: ["Аккаунт", "Последний шаг", "Придумай логин и пароль: питомец, план и прогресс сохранятся и откроются на другом устройстве."] };
-    const [eye, title, text] = heads[wiz.step];
+    const [title, text] = { 2: ["К чему готовимся?", "По твоим ответам питомец составит план на день"],
+      3: ["Что тебе интересно?", "Выбери сколько хочешь. Если пока не знаешь, можно оставить пустым"],
+      4: ["Последний шаг", "Придумай логин и пароль, чтобы прогресс открылся на другом устройстве"] }[wiz.step];
     view.innerHTML = `
-      <div class="wiz-bar" role="progressbar" aria-valuemin="1" aria-valuemax="${total}" aria-valuenow="${wiz.step}">${Array.from({ length: total }, (_, i) => `<i class="${i < wiz.step ? "on" : ""}"></i>`).join("")}</div>
-      <section class="page-head reveal"><div>
-        <span class="eyebrow" style="--i:0">${eye}</span><h1 style="--i:1">${title}</h1><p style="--i:2">${text}</p></div>
-        <div class="pet-box">${Pets.petSVG(pick.animal, wiz.step === 4 ? "proud" : wiz.step === 3 ? "focus" : "read")}</div></section>
-      ${wiz.step === 2 ? surveyGoals(s) : wiz.step === 3 ? surveySubjects(s) : acc}
-      <div class="setup-go">
-        <button class="btn btn-ghost" id="wizBack" type="button">Назад</button>
-        <button class="btn btn-sun" id="wizNext" ${wiz.step === 4 ? `form="wizForm"` : `type="button"`}>${wiz.step === 4 ? "Создать аккаунт" : last ? "Завести питомца" : "Дальше"} <span class="arr">${I.arrow}</span></button>
-        ${wiz.step === 4 ? `<button class="btn btn-ghost" id="wizGuest" type="button">Пока без аккаунта</button>` : ""}
-        <span class="muted" id="setupHint" hidden>Выбери цель, чтобы продолжить.</span>
+      ${wizTop(wiz.step, title, text, total)}
+      <div class="bento acc3">
+        <section class="t hero3 s5 acc-pet"><div class="glow"></div><h2 class="big">Привет! Я ${esc(pick.name.trim())}</h2>${petPic(wiz.step === 4 ? "happy" : wiz.step === 3 ? "read" : "idle", "breathe")}</section>
+        <div class="s7 stack">
+          ${wiz.step === 2 ? surveyGoals(s) : wiz.step === 3 ? surveySubjects(s) : acc}
+          <div class="setup-go">
+            <button class="btn" id="wizNext" ${wiz.step === 4 ? `form="wizForm"` : `type="button"`}>${wiz.step === 4 ? "Создать аккаунт" : last ? "Завести питомца" : "Дальше"}</button>
+            <button class="btn btn-soft" id="wizBack" type="button">Назад</button>
+            ${wiz.step === 4 ? `<button class="btn btn-soft" id="wizGuest" type="button">Пока без аккаунта</button>` : ""}
+            <span class="soft" id="setupHint" hidden>Выбери цель, чтобы продолжить.</span>
+          </div>
+        </div>
       </div>`;
     window.scrollTo(0, 0);
     const check = () => { if (wiz.step !== 2) return; $("#wizNext").disabled = !s.goals.length; $("#setupHint").hidden = !!s.goals.length; };
@@ -2903,67 +2724,27 @@
   }
 
   function choosePage() {
+    if (!pet && !onPick()) { landPage(); return; }
     if (!pet && wiz.step > 1) { if (pick.name.trim()) { wizardPage(); return; } wiz.step = 1; }
     if (pet && !pick.name) pick = { animal: pet.animal, name: "" };
+    const swap = !!(pet && pet.swap);      // питомца этого вида больше нет: меняем только его, прогресс остаётся
+    if (swap && !pick.name) pick.name = pet.name;
     view.innerHTML = `
-      <section class="page-head reveal land-hero" style="min-height:300px">
-        <div>
-          <span class="eyebrow" style="--i:0">Bilim Buddy</span>
-          <h1 style="--i:1">Учись вместе с питомцем</h1>
-          <p style="--i:2">Английский, подготовка к экзаменам IELTS® и SAT® и школьные предметы — с личным ИИ-учителем и питомцем,
-            который растёт, когда ты учишься. Пара минут в день — и это входит в привычку.</p>
-          ${pet ? "" : `<div class="hero-actions" style="--i:3">
-            <a class="btn btn-sun" href="#pickStart" id="landGo">Завести питомца <span class="arr">${I.arrow}</span></a>
-            ${Api.auth() ? "" : `<a class="btn btn-line" href="#/account">У меня есть аккаунт</a>`}
-            <button class="btn btn-line" id="landLang" type="button" data-noi18n>${I18N.lang() === "kk" ? "Русский" : "Қазақша"}</button></div>`}
-        </div>
-        <div class="pet-box" id="choosePreview">${Pets.petSVG(pick.animal, "happy")}</div>
-      </section>
-
-      ${pet ? "" : `<section class="section land-feats reveal">
-        <div class="card land-f"><span class="land-ic">AI</span><h3>ИИ-учитель</h3>
-          <p>Объяснит любую тему и разберёт твои ошибки. Видит твой прогресс и подсказывает, что повторить.</p></div>
-        <div class="card land-f"><span class="land-ic">IE</span><h3>Тренировка к экзаменам IELTS® и SAT®</h3>
-          <p>IELTS®: Listening с двумя акцентами, Reading, Speaking и Writing с проверкой ИИ. SAT®: Reading and Writing, Math и пробник с примерным баллом.</p></div>
-        <div class="card land-f"><span class="land-ic">🔥</span><h3>План на день</h3>
-          <p>Короткие задания под твои цели каждый день и серия дней подряд — чтобы учёба стала привычкой.</p></div>
-        <div class="card land-f"><span class="land-ic">♥</span><h3>Питомец растёт</h3>
-          <p>Верные ответы кормят его и дают опыт и монеты. Забудешь про учёбу — загрустит.</p></div>
-      </section>`}
-
-      <div class="step" id="pickStart"><span class="step-n">01</span><h3>Выбери питомца</h3></div>
-      <div class="pick-grid reveal">
-        ${Object.entries(Pets.SPECIES).map(([k, s], i) => `
-          <button class="pick ${k === pick.animal ? "sel" : ""}" data-animal="${k}" style="--i:${i}">
-            <span class="chip trait">${s.trait}</span>
-            <div class="pet-box">${Pets.petSVG(k, k === pick.animal ? "happy" : "idle")}</div>
-            <h3>${s.title}</h3>
-            <p>${s.about}</p>
-          </button>`).join("")}
-      </div>
-
-      <div class="step"><span class="step-n">02</span><h3>Как зовут?</h3></div>
-      <form class="name-row" id="nameForm">
-        <input class="input" id="petName" maxlength="20" placeholder="Например: Зефирка" value="${esc(pick.name)}" required>
-        <button class="btn btn-sun" style="padding:16px 30px">${pet ? "Завести питомца" : "Дальше"} <span class="arr">${I.arrow}</span></button>
-        ${pet ? `<a class="btn btn-ghost" href="#/">Отмена</a>` : ""}
+      ${swap ? pageTop("Выбери нового друга", "Овечка, утёнок и ёжик ушли с сайта. Имя, уровень, монеты и одежда останутся") : pet ? pageTop("Новый питомец", "Выбери друга и дай ему имя") : wizTop(1, "С кем будешь учиться?", "Он будет расти вместе с твоими знаниями")}
+      <div class="bento picks3">${Object.entries(Pets.SPECIES).map(([k, s]) => `
+        <button type="button" class="t s4 pick3 ${k === pick.animal ? "latte" : "white"}" data-animal="${k}" aria-pressed="${k === pick.animal}">
+          <b>${s.title}</b><span class="soft">${s.about}</span><div class="pet-box pic">${pic("idle", k, {})}</div></button>`).join("")}</div>
+      <form class="t pale name3" id="nameForm">
+        <div class="field"><label for="petName">Как его зовут</label><input class="input" id="petName" maxlength="20" placeholder="Например: Зефирка" value="${esc(pick.name)}" required></div>
+        <button class="btn">${swap ? "Продолжить" : pet ? "Завести питомца" : "Дальше"}</button>
+        ${pet && !swap ? `<a class="btn btn-soft" href="#/">Отмена</a>` : ""}
       </form>
-      ${!pet && !Api.auth() ? `<p class="muted" style="margin-top:16px">Уже есть аккаунт? <a href="#/account" style="color:var(--violet);font-weight:600">Войти</a> — питомец загрузится с сервера.</p>` : ""}`;
+      ${!pet && !Api.auth() ? `<p class="soft have3">Уже есть аккаунт? <a href="#/account">Войти</a></p>` : ""}`;
 
-    if ($("#landGo")) $("#landGo").onclick = (e) => { e.preventDefault(); $("#pickStart").scrollIntoView({ behavior: "smooth", block: "start" }); };
-    $$(".pick").forEach((b) => {
-      const box = b.querySelector(".pet-box");
-      b.onmouseenter = () => { if (b.dataset.animal !== pick.animal) setPose(box, "happy", 0, b.dataset.animal); };
-      b.onmouseleave = () => { if (b.dataset.animal !== pick.animal) setPose(box, "idle", 0, b.dataset.animal); };
-      b.onclick = () => {
-        pick.animal = b.dataset.animal;
-        $$(".pick").forEach((x) => {
-          x.classList.toggle("sel", x === b);
-          setPose(x.querySelector(".pet-box"), x === b ? "happy" : "idle", 0, x.dataset.animal);
-        });
-        setPose($("#choosePreview"), "happy", 0, pick.animal);
-        bump($("#choosePreview"), "jump");
-      };
+    $$(".pick3").forEach((b) => b.onclick = () => {
+      pick.animal = b.dataset.animal;
+      $$(".pick3").forEach((x) => { const on = x === b; x.classList.toggle("latte", on); x.classList.toggle("white", !on); x.setAttribute("aria-pressed", on); });
+      bump(b.querySelector(".pet-box"), "hop");
     });
     $("#petName").oninput = (e) => (pick.name = e.target.value);
     $("#nameForm").onsubmit = (e) => {
@@ -2971,6 +2752,15 @@
       const name = $("#petName").value.trim();
       if (!name) return;
       if (!pet) { pick.name = name; wiz.step = 2; wizardPage(); return; }     // новичок: дальше анкета и регистрация
+      if (swap) {
+        Object.assign(pet, { animal: pick.animal, name });
+        delete pet.swap;
+        Game.savePet(pet);
+        pick = { animal: pick.animal, name: "" };
+        confetti();
+        go("#/");
+        return;
+      }
       if (!confirm(`Текущий питомец ${pet.name} будет заменён. Продолжить?`)) return;
       pet = Game.newPet(name, pick.animal);
       Game.savePet(pet);
@@ -2999,14 +2789,13 @@
     const q = t.qs[t.i];
     const opts = [q.answer, ...q.wrong].sort(() => Math.random() - 0.5);
     view.innerHTML = `
-      <section class="quiz"><div class="quiz-card">
-        <div class="quiz-top"><span class="chip plum">Тест уровня</span><span class="chip">${t.i + 1} из ${t.qs.length}</span><span class="sp"></span>
-          <button class="btn btn-ghost btn-sm" id="tSkip">Не знаю</button></div>
-        <div class="progress-line"><span style="width:${(t.i / t.qs.length) * 100}%"></span></div>
-        <div class="q-in"><div class="q-num">Вопросы постепенно усложняются. Если не знаешь — жми «Не знаю», не угадывай.</div>
-          <h2 class="q-text">${esc(q.question)}</h2></div>
+      <div class="run"><span class="soft">Тест уровня</span>${bar((t.i / t.qs.length) * 100)}<b class="num">${t.i + 1}/${t.qs.length}</b></div>
+      <div class="bento"><section class="t white s8 qz">
+        <h1 class="q-text">${esc(q.question)}</h1>
         <div class="opts">${opts.map((o, i) => `<button class="opt" data-v="${esc(o)}"><span class="l">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`).join("")}</div>
-      </div></section>`;
+        <div class="row test-skip"><button class="btn btn-soft" id="tSkip">Не знаю</button></div>
+      </section>
+      <aside class="t s4 coach"><h2 class="big">Не угадывай</h2><p>Вопросы постепенно усложняются. Если не знаешь, нажми «Не знаю».</p>${petPic("read")}</aside></div>`;
     const next = (ok) => { if (ok) t.right[q.level] = (t.right[q.level] || 0) + 1; t.i++; testPage(); };
     $$(".opt").forEach((b) => b.onclick = () => next(b.dataset.v === q.answer));
     $("#tSkip").onclick = () => next(false);
@@ -3022,15 +2811,14 @@
     if (first) pet.coins = (pet.coins || 0) + 10;
     Game.savePet(pet);
     view.innerHTML = `
-      <section class="page-head reveal"><div>
-        <span class="eyebrow">Тест уровня</span>
-        <h1>${passed ? `Твой уровень: ${level}` : "Начнём с основ"}</h1>
-        <p>${passed ? `Ты уверенно справляешься с заданиями уровня ${level}. Советую заниматься на уровне <b>${nextL}</b> — там будет чему поучиться.`
-          : "Сейчас лучше всего начать с уровня A1 — там самые базовые слова и грамматика."}${first ? " За первый тест — 10 монет." : ""}</p>
-        <div class="hero-actions" style="margin-top:20px"><button class="btn btn-sun" id="tGo">Учить ${nextL} <span class="arr">${I.arrow}</span></button>
-          <button class="btn btn-line" id="tAgain">Пройти ещё раз</button></div>
-      </div>${petBox(passed >= 3 ? "proud" : "happy")}</section>
-      <section class="section"><div class="card test-res">${TEST_LEVELS.map((l) => `<div><b>${l}</b><span class="t-bar"><span style="width:${((t.right[l] || 0) / 4) * 100}%"></span></span><span class="muted">${t.right[l] || 0}/4</span></div>`).join("")}</div></section>`;
+      ${pageTop("Тест уровня", "Английский, от A1 до C1")}
+      <div class="bento">
+        <section class="t hero3 plain s7"><div class="pet-win">${petPic("happy", "breathe")}</div><div class="h3-text">
+          <h2 class="big">${passed ? `Твой уровень: ${level}` : "Начнём с основ"}</h2>
+          <p>${passed ? `Советую заниматься на уровне <b>${nextL}</b>, там будет чему поучиться.` : "Сейчас лучше всего начать с уровня A1: там самые базовые слова и грамматика."}${first ? " За первый тест 10 монет." : ""}</p>
+          <div class="pms"><button class="btn" id="tGo">Учить ${nextL}</button><button class="btn btn-soft" id="tAgain">Пройти ещё раз</button></div></div></section>
+        <section class="t white s5"><h2>Верных ответов</h2><div class="rows">${TEST_LEVELS.map((l) => `<div class="row-item lv3"><b class="num">${l}</b>${bar(((t.right[l] || 0) / 4) * 100)}<span class="num">${t.right[l] || 0}/4</span></div>`).join("")}</div></section>
+      </div>`;
     if (passed >= 2) confetti();
     $("#tGo").onclick = () => { learn = { topic: "Английский", level: nextL }; pet.topic = "Английский"; pet.level = nextL; Game.savePet(pet); quiz = null; ltest = null; go("#/quiz"); };
     $("#tAgain").onclick = () => { ltest = null; testPage(); };
@@ -3044,39 +2832,33 @@
   let openClass = null;
   async function classPage() {
     view.innerHTML = `
-      <section class="page-head reveal"><div>
-        <span class="eyebrow" style="--i:0">Класс</span>
-        <h1 style="--i:1">Учимся вместе</h1>
-        <p style="--i:2">Учитель создаёт класс и даёт ученикам код. Ученики видят рейтинг недели, а учитель — прогресс каждого.</p>
-      </div>${petBox("happy")}</section>
-      <div id="clBody"><div class="card" style="padding:24px">Загружаю…</div></div>`;
+      ${pageTop("Учимся вместе", "Учитель видит прогресс класса, ученики вступают по коду")}
+      <div id="clBody"><div class="t white">Загружаю…</div></div>`;
     const body = $("#clBody");
     if (!Api.auth()) {
-      body.innerHTML = `<div class="card cl-card"><h3>Нужен аккаунт</h3><p class="muted">Классы работают через сервер, поэтому сначала войди или зарегистрируйся.</p>
-        <a class="btn btn-sun" href="#/account">Войти</a></div>`;
+      body.innerHTML = `<div class="bento"><section class="t hero3 plain s12"><div class="pet-win">${petPic("happy", "breathe")}</div><div class="h3-text wide"><h2 class="big">Сначала войди в аккаунт</h2><p>Классы работают через сервер, поэтому нужен логин.</p>
+        <a class="btn" href="#/account">Войти</a></div></section></div>`;
       return;
     }
     let data;
-    try { data = await Api.req("GET", "/api/classes"); } catch (e) { body.innerHTML = `<div class="card cl-card">${esc(e.message)}</div>`; return; }
+    try { data = await Api.req("GET", "/api/classes"); } catch (e) { body.innerHTML = `<div class="t white">${esc(e.message)}</div>`; return; }
     if (!$("#clBody")) return;
     body.innerHTML = `
-      <section class="section"><div class="section-head"><h2>Я ученик</h2><p>Попроси у учителя код класса из 6 символов.</p></div>
-        <form class="card cl-card cl-form" id="joinForm"><input class="input" id="joinCode" maxlength="10" placeholder="Код класса, например K7PX2M" autocomplete="off" required>
-          <button class="btn btn-sun">Вступить</button></form>
-        <div class="cl-list">${data.joined.map((c) => `<div class="card cl-card" data-board="${c.id}">
-          <div class="cl-row"><div><h3>${esc(c.name)}</h3><span class="muted">Учитель: ${esc(c.teacher)}</span></div>
-            <button class="btn btn-ghost btn-sm" data-leave="${c.id}">Выйти из класса</button></div>
-          <div class="cl-board" id="board${c.id}"><span class="muted">Загружаю рейтинг…</span></div></div>`).join("")}</div>
-      </section>
-      <section class="section"><div class="section-head"><h2>Я учитель</h2><p>Создай класс и раздай ученикам код. Ты будешь видеть их прогресс, серию дней и результаты IELTS®.</p></div>
-        <form class="card cl-card cl-form" id="newClass"><input class="input" id="className" maxlength="40" placeholder="Название, например 9 «А» — английский" required>
-          <button class="btn">Создать класс</button></form>
-        <div class="cl-list">${data.teaching.map((c) => `<div class="card cl-card">
-          <div class="cl-row"><div><h3>${esc(c.name)}</h3><span class="muted">Учеников: ${c.count}</span></div>
-            <div class="cl-code" title="Нажми, чтобы скопировать"><span class="muted">код</span><b data-copy="${esc(c.code)}">${esc(c.code)}</b></div>
-            <button class="btn btn-sm ${openClass === c.id ? "btn-ghost" : ""}" data-open="${c.id}">${openClass === c.id ? "Скрыть" : "Ученики"}</button></div>
-          <div id="cl${c.id}"></div></div>`).join("")}</div>
-      </section>`;
+      <div class="bento class3">
+        <form class="t pale s6" id="joinForm"><h2 class="big">Я ученик</h2><p>Введи код, который дал учитель.</p>
+          <div class="cl-form3"><div class="field"><label for="joinCode">Код класса</label><input class="input" id="joinCode" maxlength="10" placeholder="Например: K7PX2M" autocomplete="off" required></div><button class="btn">Вступить</button></div></form>
+        <form class="t pale s6" id="newClass"><h2 class="big">Я учитель</h2><p>Создай класс и раздай ученикам код.</p>
+          <div class="cl-form3"><div class="field"><label for="className">Название класса</label><input class="input" id="className" maxlength="40" placeholder="Например: 9 «А», английский" required></div><button class="btn">Создать</button></div></form>
+        ${data.joined.map((c) => `<section class="t white s12" data-board="${c.id}">
+          <div class="t-head"><div><h2 data-noi18n>${esc(c.name)}</h2><span class="soft">Учитель: ${esc(c.teacher)}</span></div>
+            <button class="btn btn-soft btn-sm" data-leave="${c.id}">Выйти из класса</button></div>
+          <div class="cl-board" id="board${c.id}"><span class="soft">Загружаю рейтинг…</span></div></section>`).join("")}
+        ${data.teaching.map((c) => `<section class="t white s12">
+          <div class="t-head cl-head3"><div><h2 data-noi18n>${esc(c.name)}</h2><span class="soft">Учеников: ${c.count}</span></div>
+            <button type="button" class="code3" data-copy="${esc(c.code)}" title="Скопировать код"><span class="soft">Код</span><b class="num" data-noi18n>${esc(c.code)}</b></button>
+            <button class="btn btn-sm ${openClass === c.id ? "btn-soft" : ""}" data-open="${c.id}">${openClass === c.id ? "Скрыть" : "Ученики"}</button></div>
+          <div id="cl${c.id}"></div></section>`).join("")}
+      </div>`;
     $("#joinForm").onsubmit = async (e) => {
       e.preventDefault();
       try { const r = await Api.req("POST", "/api/classes/join", { code: $("#joinCode").value }); toast(`Ты в классе «${esc(r.name)}»!`, "♥"); classPage(); }
@@ -3098,10 +2880,11 @@
         const r = await Api.req("GET", `/api/classes/${c.id}/board`);
         const el = $(`#board${c.id}`);
         if (!el) return;
-        el.innerHTML = `<div class="q-num">Рейтинг недели · опыт за 7 дней</div>` + (r.board.map((x, i) => `<div class="cl-rank ${x.me ? "me" : ""}">
-          <span class="cl-pos">${i + 1}</span><span class="cl-ava">${x.animal && Pets.SPECIES[x.animal] ? Pets.petSVG(x.animal, "idle", { fx: false, wear: false }) : ""}</span>
-          <span><b>${esc(x.username)}</b>${x.me ? " (ты)" : ""}<span class="muted">${x.pet ? ` · ${esc(x.pet)}` : ""}${x.streak ? ` · 🔥${x.streak}` : ""}</span></span>
-          <b class="cl-xp">${x.week_xp} XP</b></div>`).join("") || `<span class="muted">Пока никого.</span>`);
+        const top = Math.max(1, ...r.board.map((x) => x.week_xp));
+        el.innerHTML = `<p class="soft">Рейтинг недели, опыт за 7 дней</p><div class="rows">${r.board.map((x, i) => `<div class="row-item rank3 ${x.me ? "me" : ""}">
+          <b class="num">${i + 1}</b><span class="ava">${x.animal && Pets.SPECIES[x.animal] ? pic("idle", x.animal, {}) : ""}</span>
+          <span class="ri-t"><span><b data-noi18n>${esc(x.username)}</b>${x.me ? " <span>(ты)</span>" : ""}</span>${x.streak ? `<small>серия ${x.streak} ${plural(x.streak, "день", "дня", "дней")}</small>` : ""}</span>
+          ${bar((x.week_xp / top) * 100)}<b class="rank-xp">${x.week_xp} XP</b></div>`).join("") || `<span class="soft">Пока никого.</span>`}</div>`;
       } catch (e) { /* класс удалён */ }
     });
     if (openClass && $(`#cl${openClass}`)) classDetail(openClass);
@@ -3122,7 +2905,7 @@
           <td>${s.week_xp} XP · ${s.week_answers} отв.</td>
           <td>${s.week_answers ? Math.round((s.week_correct / s.week_answers) * 100) + "%" : "—"}</td>
           <td><span class="cl-days">${s.week_days}/7</span></td>
-          <td>${s.streak ? "🔥 " + s.streak : "—"}</td>
+          <td>${s.streak || "—"}</td>
           <td class="${s.last && ago(s.last) !== "сегодня" && ago(s.last) !== "вчера" ? "cl-warn" : ""}">${ago(s.last)}</td>
           <td>${s.ielts_done} зад.${s.mock ? ` · пробный ${esc(s.mock)}` : ""}</td>
           <td>${s.placement ? esc(s.placement) : "—"}</td>
@@ -3144,52 +2927,78 @@
   // ============================================================
   //  Магазин: одёжки за монеты
   // ============================================================
-  const SLOT_NAMES = { hat: "На голову", face: "На мордочку", neck: "На шею" };
   let tryOn = null;      // что примеряем (ещё не куплено)
   function shopPage() {
-    const owned = pet.owned || [], wear = pet.wear || {};
+    const owned = pet.owned || [], wear = pet.wear || {}, coins = pet.coins || 0;
     const preview = Object.assign({}, wear, tryOn ? { [Pets.ITEMS[tryOn].slot]: tryOn } : {});
+    const look = (pose, w) => pic(pose, pet.animal, w);
+    const ti = tryOn && Pets.ITEMS[tryOn];
     view.innerHTML = `
-      <section class="page-head reveal shop-head"><div>
-        <span class="eyebrow" style="--i:0">Магазин</span>
-        <h1 style="--i:1">Наряди ${esc(pet.name)}</h1>
-        <p style="--i:2">Монеты дают за новые верные ответы (+2), задания IELTS® (+5) и выполненный план на день (+20).
-          Нажми на вещь, чтобы примерить.</p>
-        <div class="coins-big" style="--i:3">🪙 <b>${pet.coins || 0}</b> монет</div>
-      </div>
-      <div class="pet-box" id="shopPet">${Pets.petSVG(pet.animal, "happy", { wear: preview })}</div></section>
-      ${Object.entries(SLOT_NAMES).map(([slot, name]) => `
-        <section class="section"><div class="section-head"><h2>${name}</h2></div>
-        <div class="shop-grid">${Object.entries(Pets.ITEMS).filter(([, it]) => it.slot === slot).map(([id, it]) => {
-          const has = owned.includes(id), on = wear[slot] === id;
-          return `<div class="card shop-item ${on ? "on" : ""} ${tryOn === id ? "try" : ""}" data-id="${id}">
-            <div class="pet-box">${Pets.petSVG(pet.animal, "idle", { wear: { [slot]: id }, fx: false })}</div>
-            <h3>${it.title}</h3>
-            ${has ? `<button class="btn btn-sm ${on ? "btn-ghost" : ""}" data-wear="${id}">${on ? "Снять" : "Надеть"}</button>`
-              : `<button class="btn btn-sm btn-sun" data-buy="${id}" ${(pet.coins || 0) < it.price ? "data-poor" : ""}>🪙 ${it.price}</button>`}
-          </div>`; }).join("")}</div></section>`).join("")}`;
-    $$(".shop-item").forEach((c) => c.addEventListener("click", (e) => {
-      if (e.target.closest("button")) return;
-      const id = c.dataset.id;
-      tryOn = (pet.owned || []).includes(id) || tryOn === id ? null : id;
-      shopPage();
-      $("#shopPet").scrollIntoView({ behavior: "smooth", block: "center" });
-    }));
+      ${pageTop("Гардероб", "Нажми на вещь, чтобы примерить. На компьютере её можно перетащить")}
+      <div class="bento shop3">
+        <section class="t s5 stage3" id="stage">
+          <div class="stage-top"><span class="coins3"><b class="num">${coins}</b> ${plural(coins, "монета", "монеты", "монет")}</span></div>
+          <div class="pet-box pic stage-pet" id="shopPet">${look("idle", preview)}</div>
+          ${ti ? `<div class="stage-buy"><span><b>${ti.title}</b><small>примерка</small></span><button class="btn btn-sm" data-buy="${tryOn}">Купить за ${ti.price}</button></div>` : ""}
+        </section>
+        <div class="s7 bento things">${Object.entries(Pets.ITEMS).map(([id, it]) => {
+          const has = owned.includes(id), on = wear[it.slot] === id;
+          return `<div class="t white s4 thing3 ${tryOn === id ? "try" : ""}" data-id="${id}">
+            <button type="button" class="thing-pic" aria-label="Примерить: ${it.title}">${Wear.thumb(id)}</button>
+            <div class="thing-n"><b>${it.title}</b><span class="soft">${has ? (on ? "надето" : "куплено") : it.price + " " + plural(it.price, "монета", "монеты", "монет")}</span></div>
+            ${has ? `<button class="tab ${on ? "on" : ""}" data-wear="${id}">${on ? "Снять" : "Надеть"}</button>`
+              : `<button class="tab buy" data-buy="${id}" ${coins < it.price ? "data-poor" : ""}>Купить</button>`}
+          </div>`; }).join("")}
+          <div class="t pale s4 thing3 earn"><h2>Где взять монеты</h2><p>Новый верный ответ +2. Задание IELTS® +5. Весь план на день +20.</p></div>
+        </div>
+      </div>`;
+    const hop = () => bump($("#shopPet"), "hop");
+    const tryIt = (id) => {
+      if ((pet.owned || []).includes(id)) { if ((pet.wear || {})[Pets.ITEMS[id].slot] !== id) wearIt(id); return; }
+      tryOn = tryOn === id ? null : id;
+      shopPage(); hop();
+      const r = $("#stage").getBoundingClientRect();
+      if (r.bottom < 120 || r.top < 0) $("#stage").scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    const wearIt = (id) => {
+      Game.wearItem(pet, id);
+      tryOn = null;
+      Pets.setWear(pet.animal, pet.wear);
+      shopPage(); hop();
+      updateHeader("shop");
+    };
     $$("[data-buy]").forEach((b) => b.onclick = () => {
       const r = Game.buyItem(pet, b.dataset.buy);
       if (!r.ok) { toast(r.text, "!"); return; }
       tryOn = null;
       Pets.setWear(pet.animal, pet.wear);
       confetti();
-      toast(r.text, "🪙");
-      shopPage();
+      toast(r.text, "✓");
+      shopPage(); hop();
       updateHeader("shop");
     });
-    $$("[data-wear]").forEach((b) => b.onclick = () => {
-      Game.wearItem(pet, b.dataset.wear);
-      Pets.setWear(pet.animal, pet.wear);
-      shopPage();
-      updateHeader("shop");
+    $$("[data-wear]").forEach((b) => b.onclick = () => wearIt(b.dataset.wear));
+    // вещь можно нажать или перетащить мышкой на питомца
+    $$(".thing-pic").forEach((b) => {
+      const id = b.parentElement.dataset.id, svg = b.firstElementChild;
+      let from = null, moved = false;
+      const over = (e) => { const r = $("#stage").getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
+      const stop = () => { from = null; svg.style.transform = ""; b.parentElement.classList.remove("drag"); $("#stage").classList.remove("aim", "hit"); };
+      b.onpointerdown = (e) => { moved = false; if (e.pointerType !== "mouse" || e.button) return; from = [e.clientX, e.clientY]; b.setPointerCapture(e.pointerId); };
+      b.onpointermove = (e) => {
+        if (!from) return;
+        const x = e.clientX - from[0], y = e.clientY - from[1];
+        if (!moved && Math.hypot(x, y) < 6) return;
+        moved = true;
+        b.parentElement.classList.add("drag");
+        svg.style.transform = `translate(${x}px, ${y}px) scale(1.2)`;
+        $("#stage").classList.add("aim");
+        $("#stage").classList.toggle("hit", over(e));
+      };
+      b.onpointerup = (e) => { const hit = moved && over(e); if (from) stop(); if (hit && tryOn !== id) tryIt(id); };
+      b.onpointercancel = stop;
+      b.ondragstart = () => false;
+      b.onclick = () => { if (!moved) tryIt(id); };
     });
   }
 
@@ -3197,37 +3006,27 @@
   //  Конфиденциальность: что хранится и куда уходит
   // ============================================================
   function privacyPage() {
+    const tile = (cls, title, body) => `<section class="t ${cls}"><h2 class="big">${title}</h2>${body}</section>`;
     view.innerHTML = `
-      <section class="page-head reveal"><div>
-        <span class="eyebrow" style="--i:0">Конфиденциальность</span>
-        <h1 style="--i:1">Что мы храним</h1>
-        <p style="--i:2">Коротко и честно: какие данные есть у Bilim Buddy, где они лежат и кто их видит.</p>
-      </div></section>
-      <section class="section"><div class="card privacy">
-        <h3>Без аккаунта</h3>
-        <p>Весь прогресс (питомец, ответы, карточки, эссе) хранится только в твоём браузере и никуда не отправляется.
-          Если очистить данные браузера, прогресс пропадёт — поэтому лучше завести аккаунт.</p>
-        <h3>С аккаунтом</h3>
-        <ul>
+      ${pageTop("Конфиденциальность", "Какие данные есть у Bilim Buddy, где они лежат и кто их видит")}
+      <div class="bento priv3">
+        ${tile("latte s4", "Без аккаунта", `<p>Весь прогресс (питомец, ответы, карточки, эссе) хранится только в твоём браузере и никуда не отправляется.
+          Если очистить данные браузера, прогресс пропадёт — поэтому лучше завести аккаунт.</p>`)}
+        ${tile("latte s4", "Чего не спрашиваем", `<p>Мы <b>не спрашиваем</b> почту, телефон, настоящее имя и возраст. Данные хранятся в облачной базе PostgreSQL (Neon), соединение защищено (HTTPS).</p>`)}
+        ${tile("latte s4", "Удаление", `<p>В разделе <a href="#/account">«Аккаунт»</a> есть кнопка «Удалить аккаунт»: аккаунт и весь прогресс на сервере стираются сразу и навсегда.</p>`)}
+        ${tile("white s12", "С аккаунтом", `<ul>
           <li><b>Логин и пароль.</b> Пароль хранится не сам, а в виде зашифрованного отпечатка (PBKDF2), узнать его по базе нельзя.</li>
           <li><b>Ответы анкеты</b>: цели, любимые предметы, что хочешь изучать и сколько времени в день. По ним составляется план, их видит и ИИ-учитель.</li>
           <li><b>Прогресс сайта</b> — чтобы он был одинаковым на телефоне и компьютере.</li>
           <li><b>Счётчики</b>: сколько вопросов задано ИИ за день и в какие дни ты заходил(а). Это нужно для лимитов и календаря.</li>
-        </ul>
-        <p>Мы <b>не спрашиваем</b> почту, телефон, настоящее имя и возраст. Данные хранятся в облачной базе PostgreSQL (Neon), соединение защищено (HTTPS).</p>
-        <h3>ИИ-учитель</h3>
-        <p>Когда ты пишешь учителю или отправляешь эссе на проверку, текст вопроса, эссе и короткая сводка прогресса
-          отправляются внешнему сервису ИИ (нейросети), чтобы он мог ответить. Не пиши учителю личные данные: адрес, телефон, пароли.</p>
-        <h3>Если тебе нет 18 лет</h3>
-        <p>Покажи эту страницу родителям или опекуну и пользуйся сайтом и ИИ-учителем с их разрешения. Если разрешения нет, не создавай аккаунт и не пиши учителю.</p>
-        <p>Ответы ИИ могут быть неверными или неуместными. Если что-то смутило или напугало, закрой чат и расскажи взрослому.</p>
-        <h3>Где обрабатываются данные</h3>
-        <p>Сайт, база данных и сервис ИИ работают на серверах за пределами Казахстана. Когда ты отвечаешь голосом, речь в текст превращает браузер: некоторые браузеры отправляют звук на серверы своего разработчика.</p>
-        <h3>Защита входа</h3>
-        <p>После нескольких неверных паролей вход временно блокируется. Вход в аккаунт автоматически истекает через 60 дней.</p>
-        <h3>Удаление</h3>
-        <p>В разделе <a href="#/account">«Аккаунт»</a> есть кнопка «Удалить аккаунт»: аккаунт и весь прогресс на сервере стираются сразу и навсегда.</p>
-      </div></section>`;
+        </ul>`)}
+        ${tile("white s6", "ИИ-учитель", `<p>Когда ты пишешь учителю или отправляешь эссе на проверку, текст вопроса, эссе и короткая сводка прогресса
+          отправляются внешнему сервису ИИ (нейросети), чтобы он мог ответить. Не пиши учителю личные данные: адрес, телефон, пароли.</p>`)}
+        ${tile("pale s6", "Если тебе нет 18 лет", `<p>Покажи эту страницу родителям или опекуну и пользуйся сайтом и ИИ-учителем с их разрешения. Если разрешения нет, не создавай аккаунт и не пиши учителю.</p>
+        <p>Ответы ИИ могут быть неверными или неуместными. Если что-то смутило или напугало, закрой чат и расскажи взрослому.</p>`)}
+        ${tile("white s6", "Где обрабатываются данные", `<p>Сайт, база данных и сервис ИИ работают на серверах за пределами Казахстана. Когда ты отвечаешь голосом, речь в текст превращает браузер: некоторые браузеры отправляют звук на серверы своего разработчика.</p>`)}
+        ${tile("white s6", "Защита входа", `<p>После нескольких неверных паролей вход временно блокируется. Вход в аккаунт автоматически истекает через 60 дней.</p>`)}
+      </div>`;
   }
 
   // ============================================================
@@ -3282,27 +3081,28 @@
     if (!st) { location.replace("#/"); return; }
     const sleep = st.kind === "sleep";
     view.innerHTML = `
-      <section class="rest-hero card reveal ${sleep ? "night" : "day"}">
-        <div class="rest-pet">${petBox(sleep ? "sleep" : "play", "", "restPet")}</div>
-        <div class="rest-info">
-          <span class="eyebrow">${sleep ? "Тихий час" : "Перерыв"}</span>
-          <h1>${sleep ? `Тсс… ${esc(pet.name)} спит` : `${esc(pet.name)} отдыхает`}</h1>
-          <p>${sleep ? "Пока питомец спит, раздел «Учёба» закрыт. Когда сон закончится, энергия вырастет на 4. Можно разбудить раньше, но тогда сил прибавится меньше."
-            : "Две минуты отдыха от учёбы. Раздел «Учёба» откроется, когда перерыв закончится. Ниже — чем можно заняться."}</p>
-          <div class="rest-time"><b id="restLeft">${restFmt(st.left)}</b><span>осталось</span></div>
-          <div class="rest-bar"><i id="restBar" style="width:${st.part * 100}%"></i></div>
-          <div class="row">
-            <button class="btn ${sleep ? "btn-sun" : ""}" id="restStop">${sleep ? "Разбудить" : "Закончить перерыв"}</button>
-            <a class="btn btn-ghost" href="#/">На главную</a>
-          </div>
-          ${sleep ? `<p class="muted rest-also">А пока можно: <a href="#/cards">повторить карточки</a>, <a href="#/ielts">позаниматься IELTS®</a> или <a href="#/focus">поставить фокус-таймер</a>.</p>` : ""}
-        </div>
-      </section>
-      ${sleep ? "" : `<section class="section">
-        <div class="section-head"><h2>Чем заняться в перерыве?</h2><p>Выбери любое. Это не учёба, а отдых для головы.</p></div>
-        <div class="idea-tabs" id="ideaTabs">${BREAK_IDEAS.map((x) => `<button class="idea ${x.id === restIdea ? "on" : ""}" data-id="${x.id}"><b>${x.title}</b><span>${x.text}</span></button>`).join("")}</div>
-        <div class="card idea-box" id="ideaBox"></div>
-      </section>`}`;
+      ${pageTop("Отдых", sleep ? "Питомец тоже устаёт" : "Две минуты без учёбы")}
+      <div class="bento rest3">
+        <section class="t ${sleep ? "pale s7" : "latte s5"} rest-tile">
+          <div class="t-head"><div><span class="soft">${sleep ? "Тихий час" : "Перерыв"}</span><h2 class="big">${sleep ? `Тсс, ${esc(pet.name)} спит` : `${esc(pet.name)} отдыхает`}</h2></div><b class="num" id="restLeft">${restFmt(st.left)}</b></div>
+          <span class="bar"><i id="restBar" style="width:${st.part * 100}%"></i></span>
+          ${petPic(sleep ? "asleep" : "idle", "breathe", "restPet")}
+          <button class="btn" id="restStop">${sleep ? "Разбудить" : "Закончить перерыв"}</button>
+        </section>
+        ${sleep ? `<div class="s5 stack">
+          <section class="t white"><h2>Пока питомец спит</h2><p class="soft rest-p">Раздел «Учёба» закрыт. Когда сон закончится, энергия вырастет на 4. Можно разбудить раньше, но тогда сил прибавится меньше.</p></section>
+          <section class="t white"><h2>А пока можно</h2><div class="rows rest-go">
+            <a class="row-item" href="#/cards"><span class="ri-t">Повторить карточки</span>${ARROW}</a>
+            <a class="row-item" href="#/ielts"><span class="ri-t">Позаниматься IELTS®</span>${ARROW}</a>
+            <a class="row-item" href="#/focus"><span class="ri-t">Поставить фокус-таймер</span>${ARROW}</a></div></section>
+        </div>` : `<section class="t white s7 ideas3"><h2>Чем заняться в перерыве</h2>
+          <div class="tabs" id="ideaTabs">${BREAK_IDEAS.map((x) => `<button class="tab ${x.id === restIdea ? "on" : ""}" data-id="${x.id}">${x.title}</button>`).join("")}</div>
+          <div class="idea-box" id="ideaBox"></div></section>
+        <section class="t pale s12 dice3">
+          <div><h2 class="big">Кубик перерыва</h2><p id="diceTxt" aria-live="polite">Не знаешь, чем заняться? Пусть решит кубик.</p><button class="btn" id="diceGo">Бросить кубик</button></div>
+          <div class="cube-box" id="cubeBox" aria-hidden="true"><div class="cube-tilt"><div class="cube" id="cube">${DICE.map(([t], i) => `<span class="f f${i}">${t}</span>`).join("")}</div></div></div>
+        </section>`}
+      </div>`;
 
     $("#restStop").onclick = () => {
       const r = Game.finishRest(pet);
@@ -3311,9 +3111,38 @@
     };
     $("#restPet").onclick = () => petLove();
     if (!sleep) {
-      $$("#ideaTabs .idea").forEach((b) => (b.onclick = () => { restIdea = b.dataset.id; $$("#ideaTabs .idea").forEach((x) => x.classList.toggle("on", x === b)); drawIdea(); }));
+      $$("#ideaTabs button").forEach((b) => (b.onclick = () => { restIdea = b.dataset.id; $$("#ideaTabs button").forEach((x) => x.classList.toggle("on", x === b)); drawIdea(); }));
       drawIdea();
+      bindDice();
     }
+  }
+
+  // Кубик перерыва: идея из Fancy Components (github.com/danielpetho/fancy), MIT License, © 2024 Daniel Petho
+  const DICE = [["Потянись", "Потянись вверх, как будто достаёшь до потолка."], ["Вода", "Выпей стакан воды."], ["Окно", "Посмотри в окно вдаль."],
+    ["Пройдись", "Пройдись по комнате."], ["Воздух", "Открой окно и подыши."], ["Обними", "Погладь питомца: он ждёт."]];
+  function bindDice() {
+    const box = $("#cubeBox"), cube = $("#cube"), F = [[0, 0], [0, -90], [0, 180], [0, 90], [-90, 0], [90, 0]];
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let rx = 0, ry = 0, last = -1, g = null, t = 0;
+    const put = () => (cube.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`);
+    const roll = () => {
+      let k = Math.floor(Math.random() * 6);
+      if (k === last) k = (k + 1) % 6;
+      last = k;
+      const turn = calm ? 0 : 2;
+      cube.style.transition = calm ? "none" : "transform 1.4s cubic-bezier(.15,.75,.2,1)";
+      rx = (Math.round(rx / 360) + turn) * 360 + F[k][0];
+      ry = (Math.round(ry / 360) + turn) * 360 + F[k][1];
+      put();
+      $("#diceTxt").textContent = "Кубик крутится…";
+      clearTimeout(t);
+      t = setTimeout(() => { if ($("#diceTxt")) $("#diceTxt").textContent = DICE[k][1]; }, calm ? 0 : 1300);
+    };
+    $("#diceGo").onclick = roll;
+    box.onpointerdown = (e) => { g = { x: e.clientX, y: e.clientY, rx, ry }; box.setPointerCapture(e.pointerId); cube.style.transition = "none"; };
+    box.onpointermove = (e) => { if (!g) return; ry = g.ry + (e.clientX - g.x) * 0.7; rx = g.rx - (e.clientY - g.y) * 0.7; put(); };
+    box.onpointerup = box.onpointercancel = () => { if (g) { g = null; roll(); } };
+    cleanup.push(() => clearTimeout(t));
   }
 
   function petLove() {
@@ -3381,7 +3210,7 @@
   //  Опрос: к чему готовится ученик → свой план на день
   // ============================================================
   const IELTS_SKILLS = ["Listening", "Reading", "Writing", "Speaking"];
-  const BRAIN_FOCUS = [["school", "Подтянуть оценки в школе"], ["ent", "Подготовка к ЕНТ"], ["olymp", "Олимпиады"], ["fun", "Просто интересно"]];
+  const BRAIN_FOCUS = [["school", "Подтянуть оценки в школе"], ["olymp", "Олимпиады"], ["fun", "Просто интересно"]];
   let setup = null;
 
   /** Строка для ИИ-учителя: к чему готовится ученик. */
@@ -3401,36 +3230,31 @@
   const newSurvey = (p = {}) => ({ goals: (p.goals || []).slice(), fav: (p.fav || []).slice(), want: (p.want || []).slice(),
     focus: Object.assign({ sat: "both", ielts: [], brain: "" }, p.focus), pace: p.pace || "normal", fresh: !(p.goals || []).length });
   const toggle = (list, x) => (list.includes(x) ? list.filter((y) => y !== x) : list.concat(x));
-  const surveyStep = (title, hint) => `<div class="section-head setup-h"><h2>${title}</h2>${hint ? `<p>${hint}</p>` : ""}</div>`;
 
   function surveyFocus(s) {
-    return `${s.goals.length ? surveyStep("На что сделать упор", "") : ""}
-      ${s.goals.includes("sat") ? `<div class="focus-row"><b>SAT®</b><div class="modes light" id="satFocus">
-          ${[["rw", "Reading and Writing"], ["m", "Math"], ["both", "Поровну"]].map(([k, n]) => `<button type="button" data-v="${k}" class="${s.focus.sat === k ? "sel" : ""}">${n}</button>`).join("")}</div></div>` : ""}
-      ${s.goals.includes("ielts") ? `<div class="focus-row"><b>IELTS® — что подтянуть</b><div class="chip-pick" id="ieltsFocus">
-          ${IELTS_SKILLS.map((k) => `<button type="button" class="pill ${s.focus.ielts.includes(k) ? "sel" : ""}" data-v="${k}">${k}</button>`).join("")}</div></div>` : ""}
-      ${s.goals.includes("brain") ? `<div class="focus-row"><b>Зачем учишься</b><div class="chip-pick" id="brainFocus">
-          ${BRAIN_FOCUS.map(([k, n]) => `<button type="button" class="pill ${s.focus.brain === k ? "sel" : ""}" data-v="${k}">${n}</button>`).join("")}</div></div>` : ""}`;
+    const tabs = (id, list, on) => `<div class="tabs" id="${id}">${list.map(([k, n]) => `<button type="button" class="tab ${on(k) ? "sel" : ""}" data-v="${k}">${n}</button>`).join("")}</div>`;
+    return `${s.goals.includes("sat") ? `<section class="t white ask3"><h2>На что упор в SAT®</h2>${tabs("satFocus", [["rw", "Reading and Writing"], ["m", "Math"], ["both", "Поровну"]], (k) => s.focus.sat === k)}</section>` : ""}
+      ${s.goals.includes("ielts") ? `<section class="t white ask3"><h2>Что подтянуть в IELTS®</h2>${tabs("ieltsFocus", IELTS_SKILLS.map((k) => [k, k]), (k) => s.focus.ielts.includes(k))}</section>` : ""}
+      ${s.goals.includes("brain") ? `<section class="t white ask3"><h2>Зачем учишься</h2>${tabs("brainFocus", BRAIN_FOCUS, (k) => s.focus.brain === k)}</section>` : ""}`;
   }
   function surveyGoals(s) {
-    return `${surveyStep("К чему готовишься?", "Можно выбрать несколько. От этого зависит план на день.")}
-      <div class="goal-grid">
-        ${Object.entries(Game.GOALS).map(([k, g], i) => `<button type="button" class="card goal ${s.goals.includes(k) ? "sel" : ""}" data-goal="${k}" aria-pressed="${s.goals.includes(k)}" style="--i:${i}">
-          <span class="goal-ic g-${k}">${{ sat: "SAT", ielts: "IE", brain: "✦" }[k]}</span>
-          <b>${g.title}</b><span class="muted">${g.about}</span></button>`).join("")}
+    return `<div class="goals3">
+        ${Object.entries(Game.GOALS).map(([k, g]) => `<button type="button" class="t goal ${s.goals.includes(k) ? "sel" : ""}" data-goal="${k}" aria-pressed="${s.goals.includes(k)}">
+          <span class="tick">${TICK}</span><b>${g.title}</b><span class="soft">${g.about}</span></button>`).join("")}
       </div>
-      <div id="focusBox">${surveyFocus(s)}</div>`;
+      <p class="soft fine">Можно выбрать несколько. От этого зависит план на день.</p>
+      <div id="focusBox" class="stack">${surveyFocus(s)}</div>`;
   }
   function surveySubjects(s) {
-    const chips = (id, list) => `<div class="chip-pick" id="${id}">
-        ${Object.keys(Game.TOPICS).map((x) => `<button type="button" class="pill ${list.includes(x) ? "sel" : ""}" data-subj="${esc(x)}" aria-pressed="${list.includes(x)}">${esc(x)}</button>`).join("")}</div>`;
-    return `${surveyStep("Какие предметы любимые?", "Они будут в плане по очереди, каждый день следующий.")}${chips("favPick", s.fav)}
-      ${surveyStep("Что хочется изучать?", "Предметы, которые хочется подтянуть или начать с нуля.")}${chips("wantPick", s.want)}
-      <p class="hint survey-open">Это только для плана на день: все остальные разделы всегда открыты.</p>
-      ${surveyStep("Сколько времени в день", "От этого зависит, сколько заданий будет в плане.")}
-      <div class="modes light" id="pacePick">
-        ${Object.entries(Game.PACE).map(([k, p]) => `<button type="button" data-v="${k}" class="${s.pace === k ? "sel" : ""}">${p.title}</button>`).join("")}
-      </div>`;
+    const chips = (id, list) => `<div class="tabs" id="${id}">
+        ${Object.keys(Game.TOPICS).map((x) => `<button type="button" class="tab ${list.includes(x) ? "sel" : ""}" data-subj="${esc(x)}" aria-pressed="${list.includes(x)}">${esc(x)}</button>`).join("")}</div>`;
+    return `<section class="t white ask3"><h2>Любимые предметы</h2><p class="soft">Они будут в плане по очереди, каждый день следующий.</p>${chips("favPick", s.fav)}</section>
+      <section class="t white ask3"><h2>Что хочется изучать</h2><p class="soft">Предметы, которые хочется подтянуть или начать с нуля.</p>${chips("wantPick", s.want)}</section>
+      <section class="t white ask3"><h2>Сколько времени в день</h2><p class="soft">От этого зависит, сколько заданий будет в плане.</p>
+      <div class="tabs" id="pacePick">
+        ${Object.entries(Game.PACE).map(([k, p]) => `<button type="button" data-v="${k}" class="tab ${s.pace === k ? "sel" : ""}">${p.title}</button>`).join("")}
+      </div></section>
+      <p class="soft fine">Это только для плана на день: все остальные разделы всегда открыты.</p>`;
   }
   /** Нажатия в анкете. onGoals — вызвать, когда изменились цели (включить или выключить кнопку «Дальше»). */
   function bindSurvey(s, onGoals) {
@@ -3470,20 +3294,18 @@
     if (!setup) setup = newSurvey(Game.loadProfile() || {});
     const s = setup;
     view.innerHTML = `
-      <section class="page-head reveal">
-        <div>
-          <span class="eyebrow" style="--i:0">Твои цели</span>
-          <h1 style="--i:1">К чему готовимся?</h1>
-          <p style="--i:2">Ответь на пару вопросов — и ${esc(pet.name)} составит план на день именно под твою подготовку. Поменять можно в любой момент.</p>
+      ${pageTop("К чему готовимся?", "План на день подстроится под ответы. Поменять их можно в любой момент")}
+      <div class="bento acc3">
+        <section class="t hero3 s5 acc-pet"><div class="glow"></div><h2 class="big">Составим план вместе</h2>${petPic("read", "breathe")}</section>
+        <div class="s7 stack">
+          ${surveyGoals(s)}
+          ${surveySubjects(s)}
+          <div class="setup-go">
+            <button class="btn" id="setupSave">${s.fresh ? "Составить план" : "Сохранить"}</button>
+            ${s.fresh ? `<button class="btn btn-soft" id="setupSkip">Пропустить</button>` : ""}
+            <span class="soft" id="setupHint">Выбери цель, чтобы продолжить.</span>
+          </div>
         </div>
-        ${petBox("read")}
-      </section>
-      ${surveyGoals(s)}
-      ${surveySubjects(s)}
-      <div class="setup-go">
-        <button class="btn btn-sun" id="setupSave">${s.fresh ? "Составить план" : "Сохранить"} <span class="arr">${I.arrow}</span></button>
-        ${s.fresh ? `<button class="btn btn-ghost" id="setupSkip">Пропустить</button>` : ""}
-        <span class="muted" id="setupHint">Выбери цель, чтобы продолжить.</span>
       </div>`;
     const check = () => { $("#setupSave").disabled = !s.goals.length; $("#setupHint").hidden = !!s.goals.length; };
     bindSurvey(s, check);
@@ -3544,43 +3366,35 @@
   function satPage() {
     const p = Game.loadProfile();
     if (!sat.cur && p && p.focus && p.focus.sat === "m" && !sat.touched) sat.tab = "m";
-    const D = window.SAT.DOMAINS;
-    const rw = satProgress("rw"), m = satProgress("m");
+    const D = window.SAT.DOMAINS, sec = sat.tab === "mock" ? "" : sat.tab;
+    const last = (Game.loadSat().mocks || []).slice(-1)[0];
     view.innerHTML = `
-      <section class="page-head reveal">
-        <div>
-          <span class="eyebrow" style="--i:0">Экзамен SAT®</span>
-          <h1 style="--i:1">Тренировка к экзамену SAT®</h1>
-          <p style="--i:2">Наши собственные задания по Reading and Writing и Math: объяснение после каждого ответа и примерный балл в пробнике. Сайт не связан с College Board.</p>
-        </div>
-        ${petBox("focus", "", "satPet")}
-      </section>
-      <div class="ielts-tabs">
-        <div class="modes light" id="satTabs">
-          ${[["rw", "Reading and Writing"], ["m", "Math"], ["mock", "Пробный экзамен"]].map(([k, n]) => `<button data-tab="${k}" class="${sat.tab === k ? "sel" : ""}">${n}</button>`).join("")}
-        </div>
-        <span class="muted">Решено: R&amp;W ${rw.solved}/${rw.total} · Math ${m.solved}/${m.total}</span>
-      </div>
-      <section class="quiz" style="margin-top:18px">
-        <div class="quiz-card" id="satMain"></div>
-        <aside class="quiz-side">
-          ${sat.tab === "mock" ? `<div class="card white"><b>Как устроен экзамен SAT®</b>
+      ${examTop("sat", "Тренировка к&nbsp;SAT®", "Решать", `<h2>Примерный балл</h2>
+          ${last ? `<b class="num huge">${last.total}</b><div class="parts3"><span>Math <b>${last.m}</b></span><span>R&amp;W <b>${last.rw}</b></span></div>` : `<p class="soft">Появится после мини-пробника. Он короче настоящего экзамена.</p>`}
+          <button class="btn btn-soft" data-tab="mock">Пробный экзамен</button>`)}
+      <div class="tabs work-tabs" id="satTabs">${[["rw", "Reading and Writing"], ["m", "Math"], ["mock", "Пробный экзамен"]].map(([k, n]) => `<button data-tab="${k}" class="tab ${sat.tab === k ? "on" : ""}">${n}</button>`).join("")}</div>
+      ${sec ? `<div class="bento skills3" id="satDomains"></div>` : ""}
+      <div class="bento work3">
+        <section class="t white s8 work" id="satMain"></section>
+        <aside class="s4 stack work-side">
+          ${sec ? `<div class="t pale"><h2>Подсказка</h2><p>${sec === "rw" ? "На экзамене к каждому короткому тексту — один вопрос. Читай вопрос первым, потом текст." : "Часть задач — с вводом ответа: дроби можно писать как 3/4 или 0.75."}</p></div>`
+          : `<div class="t pale"><h2>Как устроен экзамен SAT®</h2>
             <ul class="side-list">
               <li>Reading and Writing: 54 вопроса, 64 минуты.</li>
               <li>Math: 44 вопроса, 70 минут, калькулятор разрешён.</li>
               <li>Каждая часть — из двух модулей; второй модуль сложнее или легче в зависимости от первого.</li>
               <li>Итог — от 400 до 1600 баллов (по 200–800 за часть).</li>
-            </ul></div>` : `<div class="card white"><b>Темы раздела</b>
-            <ul class="side-list">${Object.entries(D[sat.tab]).map(([k, d]) => { const pr = satProgress(sat.tab, k); return `<li><b data-noi18n>${d.title}</b><br><span>${d.ru}</span> <span class="muted">(${pr.solved}/${pr.total})</span></li>`; }).join("")}</ul>
-            <span class="hint">${sat.tab === "rw" ? "На экзамене к каждому короткому тексту — один вопрос. Читай вопрос первым, потом текст." : "Часть задач — с вводом ответа: дроби можно писать как 3/4 или 0.75."}</span></div>`}
-          <div class="card white"><b>Об этих заданиях</b>
-            <span class="hint">Все задания написаны для Bilim Buddy, вопросов College Board здесь нет. Балл примерный. Официальная подготовка — в приложении Bluebook и на Khan Academy.</span></div>
+            </ul></div>`}
+          <div class="t white"><h2>Об этих заданиях</h2>
+            <p class="soft">Все задания написаны для Bilim Buddy, вопросов College Board здесь нет. Балл примерный. Официальная подготовка — в приложении Bluebook и на Khan Academy.</p></div>
         </aside>
-      </section>`;
-    $$("#satTabs button").forEach((b) => b.onclick = () => {
+      </div>`;
+    $$("[data-tab]").forEach((b) => b.onclick = () => {
       if (sat.mock && sat.mock.phase === "run" && !confirm("Выйти из пробника? Ответы не сохранятся.")) return;
-      sat.tab = b.dataset.tab; sat.touched = true; sat.domain = "all"; sat.cur = null; sat.mock = null; satPage();
+      sat.tab = b.dataset.tab; sat.touched = true; sat.domain = "all"; sat.cur = null; sat.mock = null;
+      const y = window.scrollY; satPage(); window.scrollTo(0, y); toWork(sat.tab === "mock" ? ".work3" : "#satTabs");
     });
+    $("#exGo").onclick = () => { if (sat.tab === "mock" && !sat.mock) { sat.tab = "rw"; sat.cur = null; satPage(); } toWork(".work3"); };
     if (sat.tab === "mock") satMockView(); else satPracticeView();
   }
 
@@ -3593,35 +3407,41 @@
     return `${passage}<div class="sat-q">${esc(q.q)}</div>${body}`;
   }
 
+  /** Плитки тем раздела: сколько решено. Нажатие выбирает тему, повторное — возвращает все. */
+  function satDomains() {
+    const box = $("#satDomains");
+    if (!box) return;
+    box.innerHTML = Object.entries(window.SAT.DOMAINS[sat.tab]).map(([k, d]) => {
+      const pr = satProgress(sat.tab, k), pct = pr.total ? Math.round((pr.solved / pr.total) * 100) : 0, on = sat.domain === k;
+      return `<button type="button" class="t s3 skill ${on ? "latte" : "white"}" data-d="${k}" aria-pressed="${on}"><b data-noi18n>${d.title}</b><span class="soft">${d.ru}</span>
+        <span class="subj-n"><b class="num">${pct}%</b><span>${pr.solved} из ${pr.total}</span></span>${bar(pct)}</button>`;
+    }).join("");
+    $$("[data-d]", box).forEach((b) => b.onclick = () => { sat.domain = sat.domain === b.dataset.d ? "all" : b.dataset.d; sat.cur = null; satPracticeView(); toWork(".work3"); });
+  }
+
   function satPracticeView() {
     const D = window.SAT.DOMAINS[sat.tab];
     if (!sat.cur || sat.cur.s !== sat.tab) { sat.cur = pickSatQuestion(); sat.answered = false; }
     const q = sat.cur;
-    const pr = satProgress(sat.tab, sat.domain, sat.warm);
+    satDomains();
     $("#satMain").innerHTML = `
-      <div class="modes light" id="satLevel"><button data-w="0" class="${sat.warm ? "" : "sel"}">Уровень экзамена</button><button data-w="1" class="${sat.warm ? "sel" : ""}">Разминка</button></div>
-      <div class="chip-pick" id="satDomains" style="margin-top:12px">
-        <button class="pill ${sat.domain === "all" ? "sel" : ""}" data-d="all">Все темы</button>
-        ${Object.entries(D).map(([k, d]) => `<button class="pill ${sat.domain === k ? "sel" : ""}" data-d="${k}" title="${esc(d.ru)}">${d.title}</button>`).join("")}
-      </div>
-      <div class="quiz-top" style="margin-top:16px">
-        <span class="chip">${esc(D[q.d].title)}</span>
-        <span class="chip">${"●".repeat(q.diff || 1)}${"○".repeat(3 - (q.diff || 1))}</span>
-        ${q.ai ? `<span class="chip">✦ от ИИ</span>` : ""}
+      <div class="qz-top">
+        <div class="seg3" id="satLevel"><button data-w="0" class="${sat.warm ? "" : "on"}">Уровень экзамена</button><button data-w="1" class="${sat.warm ? "on" : ""}">Разминка</button></div>
         <span class="sp"></span>
-        <span class="muted">решено ${pr.solved}/${pr.total}</span>
+        ${sat.domain === "all" ? "" : `<button class="btn btn-soft btn-sm" id="satAll">Все темы</button>`}
       </div>
+      <div class="qz-top"><span class="tag" data-noi18n>${esc(D[q.d].title)}</span><span class="tag lite">${["Легко", "Средне", "Сложно"][(q.diff || 1) - 1] || "Средне"}</span>${q.ai ? `<span class="tag lite">от ИИ</span>` : ""}</div>
       <div class="sat-body">${satQuestionHTML(q, 0)}</div>
       <div id="fb"></div>
       <div class="row sat-actions">
-        <button class="btn btn-ghost btn-sm" id="satSkip">Другой вопрос</button>
-        <button class="btn btn-ghost btn-sm" id="satAI">✦ Ещё задания от ИИ</button>
+        <button class="btn btn-soft btn-sm" id="satSkip">Другой вопрос</button>
+        <button class="btn btn-soft btn-sm" id="satAI">Ещё задания от ИИ</button>
       </div>`;
     $$("#satLevel button").forEach((b) => b.onclick = () => { sat.warm = b.dataset.w === "1"; sat.cur = null; satPracticeView(); });
-    $$("#satDomains .pill").forEach((b) => b.onclick = () => { sat.domain = b.dataset.d; sat.cur = null; satPracticeView(); });
+    if ($("#satAll")) $("#satAll").onclick = () => { sat.domain = "all"; sat.cur = null; satPracticeView(); };
     $("#satSkip").onclick = () => { sat.cur = pickSatQuestion(); sat.answered = false; satPracticeView(); };
     $("#satAI").onclick = () => satMoreAI($("#satAI"));
-    const done = (ok, chosen) => satShowResult(q, ok, chosen);
+    const done = (ok, chosen) => { satShowResult(q, ok, chosen); satDomains(); };
     if (Array.isArray(q.o)) $$(".sat-opts .opt").forEach((b) => b.onclick = () => { if (!sat.answered) done(+b.dataset.k === q.a, +b.dataset.k); });
     else {
       const check = () => { const v = $("#satIn0").value; if (!v.trim()) { $("#satIn0").focus(); return; } if (!sat.answered) done(satAnswerOk(q, v), v); };
@@ -3642,7 +3462,7 @@
     const right = Array.isArray(q.o) ? `${LETTERS[q.a]}) ${q.o[q.a]}` : q.a;
     $("#fb").innerHTML = `<div class="fb ${ok ? "good" : "bad"}">
         <span class="ic">${ok ? "✓" : "✗"}</span>
-        <span class="sp"><b>${ok ? (res.gained ? `Верно! +${res.gained} XP · +${res.coins} 🪙` : "Верно! (уже решено раньше)") : `Правильный ответ: ${esc(right)}`}</b><br>${esc(q.e || "")}</span>
+        <span class="sp"><b>${ok ? (res.gained ? `Верно! +${res.gained} XP · +${res.coins} ${plural(res.coins, "монета", "монеты", "монет")}` : "Верно! (уже решено раньше)") : `Правильный ответ: ${esc(right)}`}</b><br>${esc(q.e || "")}</span>
         <button class="btn btn-sm" id="satNext">Дальше <span class="arr">${I.arrow}</span></button>
         ${ok ? "" : `<button class="btn btn-ghost btn-sm" id="satAsk">Спросить учителя</button>`}
       </div>`;
@@ -3677,7 +3497,7 @@
       toast(`Добавлено ${items.length} новых заданий от ИИ`, "✦");
       sat.domain = dom; sat.warm = false; sat.cur = items[0]; sat.answered = false;
       satPracticeView();
-    } catch (e) { toast(esc(e.message), "!"); btn.disabled = false; btn.textContent = "✦ Ещё задания от ИИ"; }
+    } catch (e) { toast(esc(e.message), "!"); btn.disabled = false; btn.textContent = "Ещё задания от ИИ"; }
   }
 
   // ---------- мини-пробник: как на экзамене, каждый раздел — два модуля, сложность второго зависит от первого ----------
@@ -3806,7 +3626,8 @@
     pet.xp += 40; pet.fun = Math.min(10, pet.fun + 1); Game.savePet(pet);
     Game.track({ sat: answered, xp: 40 });
     confetti();
-    satMockView();
+    satPage();
+    toWork(".work3");
     updateHeader("sat");
   }
 
@@ -3840,7 +3661,7 @@
   // ============================================================
   const ROUTES = { "": home, sat: satPage, setup: setupPage, rest: restPage, privacy: privacyPage, shop: shopPage, test: testPage, class: classPage, learn: learnPage, quiz: quizPage, cards: cardsPage, review: reviewPage, ielts: ieltsPage, account: accountPage, tutor: tutorPage, admin: adminPage, focus: focusPage, my: myPage, new: choosePage };
   const NAV = { "": "home", sat: "sat", setup: "setup", rest: "rest", privacy: "privacy", shop: "shop", test: "learn", class: "class", learn: "learn", quiz: "learn", cards: "cards", review: "cards", ielts: "ielts", account: "account", tutor: "tutor", admin: "admin", focus: "focus", my: "my", new: "" };
-  const currentRoute = () => NAV[location.hash.replace(/^#\/?/, "")] || "home";
+    const currentRoute = () => NAV[location.hash.replace(/^#\/?/, "")] || "home";
 
   function render() {
     cleanup.forEach((fn) => fn());
@@ -3848,6 +3669,7 @@
     let name = location.hash.replace(/^#\/?/, "");
     if (!(name in ROUTES)) name = "";
     if (!pet && name !== "account" && name !== "privacy") name = "new";
+    if (pet && pet.swap && name !== "account" && name !== "privacy") name = "new";
     if (pet && Game.restState(pet) && Game.restState(pet).left > 0 && (name === "learn" || name === "quiz")) {
       toast(Game.restState(pet).kind === "sleep" ? `${pet.name} спит. Учёба откроется после сна.` : "Сейчас перерыв. Учёба откроется через пару минут.", "☾");
       name = "rest";
@@ -3856,6 +3678,9 @@
     void view.offsetWidth;        // перезапуск анимации появления страницы
     view.className = "wrap view";
     document.body.classList.toggle("no-pet", !pet);
+    document.body.classList.remove("on-land");
+    document.body.classList.add("np");
+    document.body.classList.toggle("np-run", !!pet && ["quiz", "review", "test"].includes(name));
     if (pet) Pets.setWear(pet.animal, pet.wear);
     if (name !== "shop") tryOn = null;
     ROUTES[name]();

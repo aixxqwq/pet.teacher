@@ -1,0 +1,23 @@
+/* Анимации интерфейса (см. js/fx.js). По мотивам Fancy Components,
+   https://github.com/danielpetho/fancy — MIT License, Copyright (c) 2024 Daniel Petho */
+:root { --fx-ease: cubic-bezier(.2, .9, .25, 1); }
+
+
+/* 1. заголовок по словам: отступы внутри «окошка», чтобы не срезать хвостики у, р, қ, й */
+.reveal h1.fx-on, h1.fx-on { animation: none; }
+.fx-clip { display: inline-block; overflow: hidden; vertical-align: bottom; padding: .14em .05em .2em; margin: -.14em -.05em -.2em; }
+.fx-word { display: inline-block; position: relative; animation: fxUp .75s var(--fx-ease) both; animation-delay: calc(80ms + var(--k) * 70ms); }
+@keyframes fxUp { from { transform: translateY(130%); } to { transform: none; } }
+
+/* 2. буквы кнопки */
+.fx-swap { display: inline-flex; overflow: hidden; }
+.fx-swap > span { position: relative; display: block; animation: fxSwap .5s var(--fx-ease) both; animation-delay: calc(var(--k) * 18ms); }
+.fx-swap > span::after { content: attr(data-c); position: absolute; left: 0; top: 100%; }
+@keyframes fxSwap { to { transform: translateY(-100%); } }
+
+/* 3. подчёркивание из центра */
+.site-foot a { text-decoration: none; background: linear-gradient(currentColor, currentColor) no-repeat 50% 100% / 100% 1px; padding-bottom: 2px; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .site-foot a:hover { animation: fxLine .4s var(--fx-ease); }
+}
+@keyframes fxLine { from { background-size: 0 1px; } to { background-size: 100% 1px; } }
