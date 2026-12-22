@@ -477,6 +477,17 @@ for folder in ("css", "js", "fonts", "img", "audio"):
     app.mount(f"/{folder}", StaticFiles(directory=os.path.join(SITE, folder)), name=folder)
 
 
+@app.get("/manifest.webmanifest")
+def manifest():
+    return FileResponse(os.path.join(SITE, "manifest.webmanifest"), media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/sw.js")
+def service_worker():
+    # лежит в корне, а не в js/: иначе браузер не даст ему работать для всего сайта
+    return FileResponse(os.path.join(SITE, "sw.js"), media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/")
 @app.get("/index.html")
 def index():

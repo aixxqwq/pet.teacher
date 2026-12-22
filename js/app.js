@@ -2233,6 +2233,10 @@
   let accMode = "login";
 
   function serverMissing(what) {
+    // на настоящем сайте и в приложении сервер пропадает только вместе с интернетом
+    if (location.protocol !== "file:" && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+      return `<div class="t white notice3"><h2 class="big">${what} работают через сервер</h2><p class="soft">Нет связи с сервером. Проверь интернет и попробуй ещё раз.</p></div>`;
+    }
     return `<div class="t white notice3">
       <h2 class="big">${what} работают через сервер</h2>
       <p class="soft">Сейчас сайт открыт без сервера (адрес <code>${esc(location.host || "файл на компьютере")}</code>).
@@ -2261,7 +2265,9 @@
       <div class="bento acc3">
         <section class="t hero3 s5 acc-pet"><div class="glow"></div><h2 class="big">${Api.auth() ? "Всё сохранено" : pet ? `${esc(pet.name)} ждёт тебя` : "С возвращением"}</h2>${petPic(Api.auth() ? "happy" : "idle", "breathe")}</section>
         <div class="s7 stack" id="accBody"></div>
+        <div class="s12" id="instBox"></div>
       </div>`;
+    Install.mount($("#instBox"));
     const h = Api.health() || await Api.checkServer();
     const body = $("#accBody");
     if (!body) return;
@@ -3708,4 +3714,11 @@
   render();
   I18N.start();         // казахский: переводим страницу и всё, что появится потом
   Api.checkServer().then(() => updateHeader(currentRoute()));
+  // связь вернулась: снова сохраняем прогресс в аккаунт и убираем сообщение «нет связи»
+  const reconnect = async () => {
+    if (Api.health() && Api.health().ok) return;
+    if ((await Api.checkServer()).ok && $("#view .notice3")) render();
+  };
+  window.addEventListener("online", reconnect);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) reconnect(); });
 })();
