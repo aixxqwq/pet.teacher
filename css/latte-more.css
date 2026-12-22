@@ -363,7 +363,8 @@ body.np .setup-go .btn.btn-soft:not(.btn-white):not(.btn-ghost):not(.btn-line) {
   .rank3 { gap: 10px; }
   .rank3 .bar { display: none; }
   .t.acc-pet { min-height: 220px; padding: 22px 18px; }
-  .acc-pet .pic { width: 170px; right: 10px; bottom: -44px; }
+  .t.acc-pet h2.big { max-width: 52%; font-size: clamp(14px, 4.4vw, 21px); }
+  .acc-pet .pic { width: 170px; right: clamp(-16px, calc(20vw - 80px), 10px); bottom: -44px; }
   .auth3 { padding: 22px 18px; }
   .acc-me { align-items: flex-start; }
   .t.goal { min-height: 0; flex-flow: row wrap; align-items: center; gap: 4px 12px; }
